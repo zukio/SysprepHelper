@@ -1,0 +1,26 @@
+イシュー ID,説明,状態,重要度,ストーリー ポイント,プロジェクト パス,場所の種類,パス,線,列,インシデント ID,ヘルプ リンク,アセンブリ名,アセンブリ バージョン,アセンブリ公開キー,スニペット
+NuGet.0002,NuGet パッケージのアップグレードをおすすめします,Active,Potential,1,mvvmTemplate.csproj,File,mvvmTemplate.csproj,,,Microsoft.Extensions.Hosting 7.0.0,,,,,"Microsoft.Extensions.Hosting, 7.0.0  レコメンデーション：  Remove Microsoft.Extensions.Hosting, and replace with new package Microsoft.Extensions.Hosting 10.0.5"
+Project.0002,プロジェクトのターゲット フレームワークを変更する必要がある,Active,Mandatory,1,mvvmTemplate.csproj,File,mvvmTemplate.csproj,,,,,,,,現在のターゲット フレームワーク: net6.0-windows 推奨されるターゲット フレームワーク: net10.0-windows
+Api.0001,選択した .NET バージョンではバイナリに互換性がありません,Active,Mandatory,1,mvvmTemplate.csproj,File,obj\Debug\net6.0-windows\Views\MainView.g.i.cs,57,12,T:System.Windows.Application,,,,,"System.Windows.Application.LoadComponent(this, resourceLocater);"
+Api.0001,選択した .NET バージョンではバイナリに互換性がありません,Active,Mandatory,1,mvvmTemplate.csproj,File,obj\Debug\net6.0-windows\Views\MainView.g.i.cs,57,12,"M:System.Windows.Application.LoadComponent(System.Object,System.Uri)",,,,,"System.Windows.Application.LoadComponent(this, resourceLocater);"
+Api.0003,選択した .NET バージョンでの動作の変更,Active,Potential,1,mvvmTemplate.csproj,File,obj\Debug\net6.0-windows\Views\MainView.g.i.cs,54,12,T:System.Uri,,,,,"System.Uri resourceLocater = new System.Uri(""/mvvmTemplate;component/views/mainview.xaml"", System.UriKind.Relative);"
+Api.0003,選択した .NET バージョンでの動作の変更,Active,Potential,1,mvvmTemplate.csproj,File,obj\Debug\net6.0-windows\Views\MainView.g.i.cs,54,12,"M:System.Uri.#ctor(System.String,System.UriKind)",,,,,"System.Uri resourceLocater = new System.Uri(""/mvvmTemplate;component/views/mainview.xaml"", System.UriKind.Relative);"
+Api.0001,選択した .NET バージョンではバイナリに互換性がありません,Active,Mandatory,1,mvvmTemplate.csproj,File,Views\MainView.xaml.cs,21,2,M:System.Windows.Controls.UserControl.#ctor,,,,,public MainView()  		{  			InitializeComponent();  		}
+Api.0001,選択した .NET バージョンではバイナリに互換性がありません,Active,Mandatory,1,mvvmTemplate.csproj,File,Views\MainView.xaml.cs,21,2,M:System.Windows.Controls.UserControl.#ctor,,,,,public MainView()  		{  			InitializeComponent();  		}
+Api.0001,選択した .NET バージョンではバイナリに互換性がありません,Active,Mandatory,1,mvvmTemplate.csproj,File,obj\Debug\net6.0-windows\Views\MainView.g.i.cs,40,95,T:System.Windows.Markup.IComponentConnector,,,,,IComponentConnector
+Api.0001,選択した .NET バージョンではバイナリに互換性がありません,Active,Mandatory,1,mvvmTemplate.csproj,File,Views\MainView.xaml.cs,19,33,T:System.Windows.Controls.UserControl,,,,,UserControl
+Api.0001,選択した .NET バージョンではバイナリに互換性がありません,Active,Mandatory,1,mvvmTemplate.csproj,File,obj\Debug\net6.0-windows\App.g.i.cs,51,12,M:System.Windows.Application.Run,,,,,app.Run();
+Api.0001,選択した .NET バージョンではバイナリに互換性がありません,Active,Mandatory,1,mvvmTemplate.csproj,File,App.xaml.cs,21,2,T:System.Windows.StartupEventArgs,,,,,protected override void OnStartup(StartupEventArgs e)
+Api.0001,選択した .NET バージョンではバイナリに互換性がありません,Active,Mandatory,1,mvvmTemplate.csproj,File,App.xaml.cs,69,4,M:System.Windows.Window.Show,,,,,mainWindow.Show();
+Api.0001,選択した .NET バージョンではバイナリに互換性がありません,Active,Mandatory,1,mvvmTemplate.csproj,File,App.xaml.cs,64,4,P:System.Windows.Controls.ContentControl.Content,,,,,var mainWindow = new Window  				{  					Content = mainView  				};
+Api.0001,選択した .NET バージョンではバイナリに互換性がありません,Active,Mandatory,1,mvvmTemplate.csproj,File,App.xaml.cs,64,4,T:System.Windows.Window,,,,,var mainWindow = new Window  				{  					Content = mainView  				};
+Api.0001,選択した .NET バージョンではバイナリに互換性がありません,Active,Mandatory,1,mvvmTemplate.csproj,File,App.xaml.cs,64,4,M:System.Windows.Window.#ctor,,,,,var mainWindow = new Window  				{  					Content = mainView  				};
+Api.0001,選択した .NET バージョンではバイナリに互換性がありません,Active,Mandatory,1,mvvmTemplate.csproj,File,App.xaml.cs,59,4,P:System.Windows.FrameworkElement.DataContext,,,,,var mainView = new MainView  				{  					DataContext = mainViewModel  				};
+Api.0001,選択した .NET バージョンではバイナリに互換性がありません,Active,Mandatory,1,mvvmTemplate.csproj,File,App.xaml.cs,53,4,M:System.Windows.Window.Show,,,,,mainWindow.Show();
+Api.0001,選択した .NET バージョンではバイナリに互換性がありません,Active,Mandatory,1,mvvmTemplate.csproj,File,App.xaml.cs,48,4,P:System.Windows.Controls.ContentControl.Content,,,,,var mainWindow = new Window  				{  					Content = mainViewFromDi  				};
+Api.0001,選択した .NET バージョンではバイナリに互換性がありません,Active,Mandatory,1,mvvmTemplate.csproj,File,App.xaml.cs,48,4,T:System.Windows.Window,,,,,var mainWindow = new Window  				{  					Content = mainViewFromDi  				};
+Api.0001,選択した .NET バージョンではバイナリに互換性がありません,Active,Mandatory,1,mvvmTemplate.csproj,File,App.xaml.cs,48,4,M:System.Windows.Window.#ctor,,,,,var mainWindow = new Window  				{  					Content = mainViewFromDi  				};
+Api.0001,選択した .NET バージョンではバイナリに互換性がありません,Active,Mandatory,1,mvvmTemplate.csproj,File,App.xaml.cs,46,4,P:System.Windows.FrameworkElement.DataContext,,,,,mainViewFromDi.DataContext = mainViewModelFromDi;
+Api.0001,選択した .NET バージョンではバイナリに互換性がありません,Active,Mandatory,1,mvvmTemplate.csproj,File,App.xaml.cs,23,3,M:System.Windows.Application.OnStartup(System.Windows.StartupEventArgs),,,,,base.OnStartup(e);
+Api.0001,選択した .NET バージョンではバイナリに互換性がありません,Active,Mandatory,1,mvvmTemplate.csproj,File,App.xaml.cs,17,28,M:System.Windows.Application.#ctor,,,,,Application
+Api.0001,選択した .NET バージョンではバイナリに互換性がありません,Active,Mandatory,1,mvvmTemplate.csproj,File,App.xaml.cs,17,28,T:System.Windows.Application,,,,,Application
