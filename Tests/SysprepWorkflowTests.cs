@@ -14,6 +14,8 @@ public sealed class SysprepWorkflowTests : IDisposable
 {
     private const string Photos = "Microsoft.Windows.Photos_2025.11090.12001.0_x64__8wekyb3d8bbwe";
     private const string OlderPhotos = "Microsoft.Windows.Photos_2024.11090.12001.0_x64__8wekyb3d8bbwe";
+    private const string AppxRepairMethod =
+        "Remove-AppxPackage -AllUsers / Remove-AppxProvisionedPackage -Online（完全名一致）";
     private readonly DirectoryInfo _temporary = Directory.CreateTempSubdirectory("SysprepHelper.Tests.");
     private readonly SysprepPaths _paths;
 
@@ -274,6 +276,40 @@ public sealed class SysprepWorkflowTests : IDisposable
     }
 
     [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task PowerShellProcessFailureStillSavesRepairMethodToHistory(bool waitFailure)
+    {
+        CopyTemplate();
+        using var credentials = TestCredentials.Create();
+        var runner = new StubRunner(start =>
+        {
+            if (start.FileName == _paths.PowerShell)
+            {
+                if (waitFailure)
+                {
+                    throw new IOException("Synthetic process wait failure.");
+                }
+
+                throw new System.ComponentModel.Win32Exception(2);
+            }
+
+            File.WriteAllText(Path.Combine(_paths.PantherDirectory, SysprepLogReader.ActivityFile),
+                PackageLine(DateTime.Now.AddSeconds(1), Photos));
+            return Task.FromResult(new WindowsProcessResult(1, ""));
+        });
+        var workflow = CreateWorkflow(runner);
+
+        var failed = await workflow.RunSysprepAsync(credentials);
+        var repair = await workflow.RemovePackageAsync(failed.Package!);
+        Assert.False(repair.RemovalVerified);
+        Assert.Equal(AppxRepairMethod, repair.RepairMethod);
+
+        using var history = JsonDocument.Parse(File.ReadAllText(Path.Combine(_temporary.FullName, "history.json")));
+        Assert.Equal(AppxRepairMethod, history.RootElement.EnumerateArray().Last().GetProperty("RepairMethod").GetString());
+    }
+
+    [Theory]
     [InlineData("remove", "remove", true, true, "削除済み", "解除済み")]
     [InlineData("remove", "remain", false, true, "削除済み", "対象が残っています")]
     [InlineData("fail", "remove", false, true, "操作に失敗しました", "解除済み")]
@@ -316,14 +352,14 @@ public sealed class SysprepWorkflowTests : IDisposable
             start.ArgumentList[^1] = Convert.ToBase64String(Encoding.Unicode.GetBytes(simulation + Environment.NewLine + script));
             return new WindowsProcessRunner().RunAsync(start);
         });
-        var repair = new AppxRepairService(_paths with { SystemDirectory = Environment.SystemDirectory }, runner);
+        var repair = new AppxRepairService(_paths with { SystemDirectory = Environment.SystemDirectory }, runner,
+            NullLogger<AppxRepairService>.Instance);
 
         var result = await repair.RemoveAsync(new("Microsoft.Windows.Photos", Photos));
 
         Assert.Equal(verified, result.RemovalVerified);
         Assert.Equal(targetFound, result.TargetFound);
-        Assert.Equal("Remove-AppxPackage -AllUsers / Remove-AppxProvisionedPackage -Online（完全名一致）",
-            result.RepairMethod);
+        Assert.Equal(AppxRepairMethod, result.RepairMethod);
         Assert.Contains($"全ユーザーの登録: {registeredReport}", result.Message);
         Assert.Contains($"プロビジョニング: {provisionedReport}", result.Message);
     }
@@ -341,7 +377,8 @@ public sealed class SysprepWorkflowTests : IDisposable
     }
 
     private WindowsSysprepWorkflow CreateWorkflow(IWindowsProcessRunner runner) =>
-        new(_paths, runner, new AppxRepairService(_paths, runner), new SysprepArtifactStore(_paths),
+        new(_paths, runner, new AppxRepairService(_paths, runner, NullLogger<AppxRepairService>.Instance),
+            new SysprepArtifactStore(_paths),
             new UnattendFileService(_paths), NullLogger<WindowsSysprepWorkflow>.Instance);
 
     private static string PackageLine(DateTime timestamp, string package) =>

@@ -2,6 +2,7 @@ using System;
 using System.Diagnostics;
 using System.Text;
 using System.Threading.Tasks;
+using Microsoft.Extensions.Logging;
 using SysprepHelper.Models;
 
 namespace SysprepHelper.Services;
@@ -11,7 +12,10 @@ internal interface IAppxRepairService
     Task<RepairResult> RemoveAsync(AppxPackage package);
 }
 
-internal sealed class AppxRepairService(SysprepPaths paths, IWindowsProcessRunner processes) : IAppxRepairService
+internal sealed class AppxRepairService(
+    SysprepPaths paths,
+    IWindowsProcessRunner processes,
+    ILogger<AppxRepairService> logger) : IAppxRepairService
 {
     private const string Method = "Remove-AppxPackage -AllUsers / Remove-AppxProvisionedPackage -Online（完全名一致）";
 
@@ -72,7 +76,20 @@ internal sealed class AppxRepairService(SysprepPaths paths, IWindowsProcessRunne
         }
 
         start.Environment["SYSPREPHELPER_PACKAGE_FULL_NAME"] = package.FullName;
-        var result = await processes.RunAsync(start);
+        WindowsProcessResult result;
+        try
+        {
+            result = await processes.RunAsync(start);
+        }
+        catch (Exception error) when (error is System.ComponentModel.Win32Exception or System.IO.IOException
+            or System.UnauthorizedAccessException or InvalidOperationException)
+        {
+            logger.LogWarning(error, "Appx repair process could not be started or observed (0x{ErrorCode:X8}).",
+                error.HResult);
+            return new(false, $"PowerShell の削除結果を確認できませんでした（0x{error.HResult:X8}）。",
+                RepairMethod: Method);
+        }
+
         var registered = ReadOutcome(result.Output, "REGISTERED:", "削除済み");
         var provisioned = ReadOutcome(result.Output, "PROVISIONED:", "解除済み");
         return new(result.ExitCode == 0 && registered.Verified && provisioned.Verified,
