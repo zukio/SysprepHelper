@@ -1,6 +1,6 @@
 ﻿using CommunityToolkit.Mvvm.ComponentModel;
 
-namespace mvvmDITemplate.ViewModels
+namespace SysprepHelper.ViewModels
 {
     internal class ViewModelBase : ObservableObject
     {

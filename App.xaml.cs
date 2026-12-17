@@ -1,11 +1,14 @@
+using System;
 using System.Threading.Tasks;
 using System.Windows;
+using System.Windows.Media.Imaging;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
-using mvvmDITemplate.ViewModels;
-using mvvmDITemplate.Views;
+using SysprepHelper.Services;
+using SysprepHelper.ViewModels;
+using SysprepHelper.Views;
 
-namespace mvvmDITemplate
+namespace SysprepHelper
 {
     public partial class App : Application
     {
@@ -19,6 +22,7 @@ namespace mvvmDITemplate
             _host = Host.CreateDefaultBuilder()
                 .ConfigureServices((context, services) =>
                 {
+                    services.AddSingleton<ISysprepWorkflow, DemoSysprepWorkflow>();
                     services.AddSingleton<MainViewModel>();
                     services.AddSingleton<MainView>();
                 })
@@ -27,14 +31,24 @@ namespace mvvmDITemplate
             try
             {
                 var mainView = _host.Services.GetRequiredService<MainView>();
-                mainView.DataContext = _host.Services.GetRequiredService<MainViewModel>();
+                var viewModel = _host.Services.GetRequiredService<MainViewModel>();
+                mainView.DataContext = viewModel;
 
                 // Hosted services must not wait for the UI thread during startup or shutdown.
                 _host.Start();
                 _hostStarted = true;
 
-                MainWindow = new Window { Content = mainView };
+                MainWindow = new Window
+                {
+                    Title = "SysprepHelper",
+                    Icon = BitmapFrame.Create(new Uri(
+                        "pack://application:,,,/SysprepHelper;component/assets/icons/favicon.ico", UriKind.Absolute)),
+                    Style = (Style)FindResource("MainWindowStyle"),
+                    WindowStartupLocation = WindowStartupLocation.CenterScreen,
+                    Content = mainView
+                };
                 MainWindow.Show();
+                _ = viewModel.RecheckCommand.ExecuteAsync(null);
             }
             catch
             {

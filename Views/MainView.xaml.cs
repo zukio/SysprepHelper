@@ -1,6 +1,9 @@
 ﻿using System.Windows.Controls;
 
-namespace mvvmDITemplate.Views
+using System.Windows;
+using System.Windows.Threading;
+
+namespace SysprepHelper.Views
 {
 	/// <summary>
 	/// MainView.xaml の相互作用ロジック
@@ -10,6 +13,20 @@ namespace mvvmDITemplate.Views
 		public MainView()
 		{
 			InitializeComponent();
+		}
+
+		private void OnPanelVisibilityChanged(object sender, DependencyPropertyChangedEventArgs e)
+		{
+			if (e.NewValue is true && sender is FrameworkElement panel)
+			{
+				Dispatcher.InvokeAsync(() =>
+				{
+					if (panel.IsVisible)
+					{
+						panel.BringIntoView();
+					}
+				}, DispatcherPriority.Loaded);
+			}
 		}
 	}
 }

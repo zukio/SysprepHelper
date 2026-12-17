@@ -2,6 +2,8 @@
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
+    <AssemblyName>SysprepHelper</AssemblyName>
+    <ApplicationIcon>assets\icons\favicon.ico</ApplicationIcon>
     <TargetFramework>net10.0-windows</TargetFramework>
     <Nullable>enable</Nullable>
     <UseWPF>true</UseWPF>
@@ -13,8 +15,10 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Folder Include="Models\" />
-    <Folder Include="Utilities\" />
+    <Compile Remove="Tests\**\*.cs" />
+    <InternalsVisibleTo Include="SysprepHelper.Tests" />
+    <Resource Include="assets\icons\*.svg" />
+    <Resource Include="assets\icons\favicon.ico" />
   </ItemGroup>
 
 </Project>
