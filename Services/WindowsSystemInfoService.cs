@@ -3,7 +3,12 @@ using Microsoft.Win32;
 
 namespace SysprepHelper.Services;
 
-internal sealed class WindowsSystemInfoService
+internal interface IWindowsSystemInfoService
+{
+    string GetDescription();
+}
+
+internal sealed class WindowsSystemInfoService : IWindowsSystemInfoService
 {
     public string GetDescription()
     {

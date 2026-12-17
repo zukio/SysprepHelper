@@ -11,7 +11,7 @@ namespace SysprepHelper.Services;
 internal sealed class WindowsSysprepWorkflow(
     SysprepPaths paths,
     IWindowsProcessRunner processes,
-    AppxRepairService repairService,
+    IAppxRepairService repairService,
     SysprepArtifactStore artifacts,
     UnattendFileService unattend,
     ILogger<WindowsSysprepWorkflow> logger) : ISysprepWorkflow
@@ -156,7 +156,7 @@ internal sealed class WindowsSysprepWorkflow(
 
         var status = result.RemovalVerified ? (result.TargetFound ? "成功" : "対象なし") : "失敗";
         var saved = Save(() => artifacts.AppendHistory(Entry(run.Id, "Appx 修復", status,
-            result.Message, run.ErrorCode, run.Package, AppxRepairService.Method)));
+            result.Message, run.ErrorCode, run.Package, result.RepairMethod)));
         if (result.RemovalVerified)
         {
             _lastFailure = null;

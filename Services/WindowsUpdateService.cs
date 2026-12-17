@@ -6,7 +6,13 @@ using SysprepHelper.Models;
 
 namespace SysprepHelper.Services;
 
-internal sealed class WindowsUpdateService(ILogger<WindowsUpdateService> logger)
+internal interface IWindowsUpdateService
+{
+    CheckResult GetStatus(bool includePendingUpdates);
+    void OpenSettings();
+}
+
+internal sealed class WindowsUpdateService(ILogger<WindowsUpdateService> logger) : IWindowsUpdateService
 {
     private const int SearchSucceeded = 2; // WUA OperationResultCode.orcSucceeded
 

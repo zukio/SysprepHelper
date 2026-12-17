@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -66,9 +67,11 @@ internal partial class MainViewModel(
 
 	public IReadOnlyList<CheckRow> CheckRows =>
 	[
-			StoreCheckRow,
-				new("Windows Update を完了する", Readiness.WindowsUpdate, "更新設定", OpenUpdateSettingsCommand),
-				new("インターネットから切断する", Readiness.Network, "接続設定", OpenNetworkSettingsCommand)
+		StoreCheckRow,
+		new("Windows Update を完了する", Readiness.WindowsUpdate, Readiness.WindowsUpdate.AllowsExecution,
+				"更新設定", OpenUpdateSettingsCommand),
+		new("インターネットから切断する", Readiness.Network,
+				Readiness.Network.State == CheckState.Confirmed, "接続設定", OpenNetworkSettingsCommand)
 	];
 
 	private CheckRow StoreCheckRow
@@ -79,9 +82,9 @@ internal partial class MainViewModel(
 			var store = Readiness.Store;
 			return store.State switch
 			{
-				CheckState.NeedsAction => new(title, store, "無効化", DisableStoreUpdatesCommand),
-				CheckState.Confirmed => new(title, store, "設定解除", ClearStoreUpdatePolicyCommand),
-				_ => new(title, store)
+				CheckState.NeedsAction => new(title, store, false, "無効化", DisableStoreUpdatesCommand),
+				CheckState.Confirmed => new(title, store, true, "設定解除", ClearStoreUpdatePolicyCommand),
+				_ => new(title, store, false)
 			};
 		}
 	}
@@ -121,10 +124,7 @@ internal partial class MainViewModel(
 		_ => "Sysprep を実行できます。"
 	};
 
-	private bool ChecksConfirmed =>
-			Readiness.Store.State == CheckState.Confirmed
-			&& Readiness.WindowsUpdate.AllowsExecution
-			&& Readiness.Network.State == CheckState.Confirmed;
+	private bool ChecksConfirmed => CheckRows.All(row => row.IsSatisfied);
 
 	private bool CanRun() => CanEditReadiness && ChecksConfirmed && BackupConfirmed;
 
@@ -252,8 +252,9 @@ internal partial class MainViewModel(
 				ShowSysprepFailure(result);
 			}
 		}
-		catch (Exception)
+		catch (Exception error)
 		{
+			logger.LogError(error, "Sysprep execution failed before a result could be returned.");
 			ResultMessage = "Sysprep の実行結果を取得できませんでした。";
 			Outcome = WorkflowOutcome.SysprepFailed;
 		}
@@ -346,8 +347,9 @@ internal partial class MainViewModel(
 				Outcome = WorkflowOutcome.RepairFailed;
 			}
 		}
-		catch (Exception)
+		catch (Exception error)
 		{
+			logger.LogError(error, "Appx package removal failed before a result could be returned.");
 			ResultMessage = "対象パッケージの削除結果を確認できませんでした。";
 			Outcome = WorkflowOutcome.RepairFailed;
 		}

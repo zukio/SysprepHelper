@@ -24,7 +24,11 @@ internal sealed record AppxPackage(string Name, string FullName);
 internal sealed record SysprepResult(
     bool Succeeded, string Message, string Log, string? ErrorCode = null, AppxPackage? Package = null, bool Started = true);
 
-internal sealed record RepairResult(bool RemovalVerified, string Message, bool TargetFound = true);
+internal sealed record RepairResult(
+    bool RemovalVerified,
+    string Message,
+    bool TargetFound = true,
+    string? RepairMethod = null);
 
 internal enum WorkflowOperation
 {

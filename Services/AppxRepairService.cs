@@ -2,13 +2,22 @@ using System;
 using System.Diagnostics;
 using System.Text;
 using System.Threading.Tasks;
+using Microsoft.Extensions.Logging;
 using SysprepHelper.Models;
 
 namespace SysprepHelper.Services;
 
-internal sealed class AppxRepairService(SysprepPaths paths, IWindowsProcessRunner processes)
+internal interface IAppxRepairService
 {
-    public const string Method = "Remove-AppxPackage -AllUsers / Remove-AppxProvisionedPackage -Online（完全名一致）";
+    Task<RepairResult> RemoveAsync(AppxPackage package);
+}
+
+internal sealed class AppxRepairService(
+    SysprepPaths paths,
+    IWindowsProcessRunner processes,
+    ILogger<AppxRepairService> logger) : IAppxRepairService
+{
+    private const string Method = "Remove-AppxPackage -AllUsers / Remove-AppxProvisionedPackage -Online（完全名一致）";
 
     // The log-derived identity is passed as data. Never substitute a family name or a bundle parent.
     private const string Script = """
@@ -67,12 +76,26 @@ internal sealed class AppxRepairService(SysprepPaths paths, IWindowsProcessRunne
         }
 
         start.Environment["SYSPREPHELPER_PACKAGE_FULL_NAME"] = package.FullName;
-        var result = await processes.RunAsync(start);
+        WindowsProcessResult result;
+        try
+        {
+            result = await processes.RunAsync(start);
+        }
+        catch (Exception error) when (error is System.ComponentModel.Win32Exception or System.IO.IOException
+            or System.UnauthorizedAccessException or InvalidOperationException)
+        {
+            logger.LogWarning(error, "Appx repair process could not be started or observed (0x{ErrorCode:X8}).",
+                error.HResult);
+            return new(false, $"PowerShell の削除結果を確認できませんでした（0x{error.HResult:X8}）。",
+                RepairMethod: Method);
+        }
+
         var registered = ReadOutcome(result.Output, "REGISTERED:", "削除済み");
         var provisioned = ReadOutcome(result.Output, "PROVISIONED:", "解除済み");
         return new(result.ExitCode == 0 && registered.Verified && provisioned.Verified,
             $"全ユーザーの登録: {registered.Message}{Environment.NewLine}プロビジョニング: {provisioned.Message}",
-            TargetFound: registered.Status != "NOT_FOUND" || provisioned.Status != "NOT_FOUND");
+            TargetFound: registered.Status != "NOT_FOUND" || provisioned.Status != "NOT_FOUND",
+            RepairMethod: Method);
     }
 
     private static (string Status, bool Verified, string Message) ReadOutcome(string output, string prefix, string completed)

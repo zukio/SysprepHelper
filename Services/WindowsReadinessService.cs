@@ -6,10 +6,10 @@ using SysprepHelper.Models;
 namespace SysprepHelper.Services;
 
 internal sealed class WindowsReadinessService(
-    WindowsSystemInfoService system,
-    StoreAutoUpdateService store,
-    WindowsUpdateService updates,
-    NetworkConnectivityService network,
+    IWindowsSystemInfoService system,
+    IStoreAutoUpdateService store,
+    IWindowsUpdateService updates,
+    INetworkConnectivityService network,
     ILogger<WindowsReadinessService> logger) : IReadinessService
 {
     public async Task<ReadinessSnapshot> CheckReadinessAsync()

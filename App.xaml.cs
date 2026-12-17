@@ -23,16 +23,16 @@ namespace SysprepHelper
             _host = Host.CreateDefaultBuilder()
                 .ConfigureServices((context, services) =>
                 {
-                    services.AddSingleton<WindowsSystemInfoService>();
-                    services.AddSingleton<StoreAutoUpdateService>();
-                    services.AddSingleton<WindowsUpdateService>();
-                    services.AddSingleton<NetworkConnectivityService>();
+                    services.AddSingleton<IWindowsSystemInfoService, WindowsSystemInfoService>();
+                    services.AddSingleton<IStoreAutoUpdateService, StoreAutoUpdateService>();
+                    services.AddSingleton<IWindowsUpdateService, WindowsUpdateService>();
+                    services.AddSingleton<INetworkConnectivityService, NetworkConnectivityService>();
                     services.AddSingleton<IReadinessService, WindowsReadinessService>();
                     services.AddSingleton(new SysprepPaths(AppContext.BaseDirectory, Environment.SystemDirectory));
                     services.AddSingleton<IWindowsProcessRunner, WindowsProcessRunner>();
                     services.AddSingleton<SysprepArtifactStore>();
                     services.AddSingleton<UnattendFileService>();
-                    services.AddSingleton<AppxRepairService>();
+                    services.AddSingleton<IAppxRepairService, AppxRepairService>();
                     services.AddSingleton<ISysprepWorkflow, WindowsSysprepWorkflow>();
                     services.AddSingleton<Func<LocalAccountCredentials?>>(_ => PromptForCredentials);
                     services.AddSingleton<MainViewModel>();
