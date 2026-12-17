@@ -11,7 +11,7 @@ namespace SysprepHelper.Services;
 internal sealed class WindowsSysprepWorkflow(
     SysprepPaths paths,
     IWindowsProcessRunner processes,
-    AppxRepairService repairService,
+    IAppxRepairService repairService,
     SysprepArtifactStore artifacts,
     UnattendFileService unattend,
     ILogger<WindowsSysprepWorkflow> logger) : ISysprepWorkflow

@@ -155,12 +155,14 @@ public sealed class MainViewModelTests
         var vm = await CreateReadyViewModelAsync(workflow);
         Assert.False(vm.RunCommand.CanExecute(null));
         Assert.Equal("無効化", vm.CheckRows[0].ActionLabel);
+        Assert.False(vm.CheckRows[0].IsSatisfied);
         Assert.Same(vm.DisableStoreUpdatesCommand, vm.CheckRows[0].Action);
         Assert.False(vm.ClearStoreUpdatePolicyCommand.CanExecute(null));
 
         await vm.DisableStoreUpdatesCommand.ExecuteAsync(null);
 
         Assert.Equal(CheckState.Confirmed, vm.Readiness.Store.State);
+        Assert.True(vm.CheckRows[0].IsSatisfied);
         Assert.Equal(2, workflow.ReadinessCount);
         Assert.Equal("設定解除", vm.CheckRows[0].ActionLabel);
         Assert.Same(vm.ClearStoreUpdatePolicyCommand, vm.CheckRows[0].Action);
@@ -172,6 +174,7 @@ public sealed class MainViewModelTests
         Assert.Equal(CheckState.NeedsAction, vm.Readiness.Store.State);
         Assert.Equal(3, workflow.ReadinessCount);
         Assert.Equal("無効化", vm.CheckRows[0].ActionLabel);
+        Assert.False(vm.CheckRows[0].IsSatisfied);
         Assert.True(vm.DisableStoreUpdatesCommand.CanExecute(null));
         Assert.False(vm.RunCommand.CanExecute(null));
         Assert.Equal(CheckState.Confirmed, vm.Readiness.WindowsUpdate.State);
@@ -185,6 +188,7 @@ public sealed class MainViewModelTests
 
         Assert.Null(vm.CheckRows[0].ActionLabel);
         Assert.Null(vm.CheckRows[0].Action);
+        Assert.False(vm.CheckRows[0].IsSatisfied);
         Assert.False(vm.DisableStoreUpdatesCommand.CanExecute(null));
         Assert.False(vm.ClearStoreUpdatePolicyCommand.CanExecute(null));
     }
@@ -218,6 +222,7 @@ public sealed class MainViewModelTests
 
         var row = Assert.Single(vm.CheckRows, item => item.Title == "インターネットから切断する");
         Assert.Equal("接続設定", row.ActionLabel);
+        Assert.Equal(network == CheckState.Confirmed, row.IsSatisfied);
         Assert.Same(vm.OpenNetworkSettingsCommand, row.Action);
         Assert.True(vm.OpenNetworkSettingsCommand.CanExecute(null));
 
@@ -242,6 +247,7 @@ public sealed class MainViewModelTests
 
         var row = Assert.Single(vm.CheckRows, item => item.ActionLabel == "更新設定");
         Assert.Equal(workflow.WindowsUpdate, row.Result);
+        Assert.Equal(canRun, row.IsSatisfied);
         Assert.Equal(canRun, vm.RunCommand.CanExecute(null));
 
         vm.BackupConfirmed = false;

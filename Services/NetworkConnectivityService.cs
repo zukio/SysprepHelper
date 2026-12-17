@@ -4,7 +4,13 @@ using SysprepHelper.Models;
 
 namespace SysprepHelper.Services;
 
-internal sealed class NetworkConnectivityService
+internal interface INetworkConnectivityService
+{
+    CheckResult GetStatus();
+    void OpenSettings();
+}
+
+internal sealed class NetworkConnectivityService : INetworkConnectivityService
 {
     private static readonly Guid NetworkListManagerClass = new("DCB00C01-570F-4A9B-8D69-199FDBA5723B");
     private const int Ipv4Internet = 0x40;

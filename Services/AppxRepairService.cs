@@ -6,7 +6,12 @@ using SysprepHelper.Models;
 
 namespace SysprepHelper.Services;
 
-internal sealed class AppxRepairService(SysprepPaths paths, IWindowsProcessRunner processes)
+internal interface IAppxRepairService
+{
+    Task<RepairResult> RemoveAsync(AppxPackage package);
+}
+
+internal sealed class AppxRepairService(SysprepPaths paths, IWindowsProcessRunner processes) : IAppxRepairService
 {
     public const string Method = "Remove-AppxPackage -AllUsers / Remove-AppxProvisionedPackage -Online（完全名一致）";
 

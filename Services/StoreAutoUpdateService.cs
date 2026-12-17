@@ -4,7 +4,14 @@ using SysprepHelper.Models;
 
 namespace SysprepHelper.Services;
 
-internal sealed class StoreAutoUpdateService
+internal interface IStoreAutoUpdateService
+{
+    CheckResult GetStatus();
+    void Disable();
+    void Clear();
+}
+
+internal sealed class StoreAutoUpdateService : IStoreAutoUpdateService
 {
     private const string PolicyPath = @"SOFTWARE\Policies\Microsoft\WindowsStore";
     private const string PolicyName = "AutoDownload";
