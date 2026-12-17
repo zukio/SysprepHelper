@@ -3,258 +3,363 @@ using System.Collections.Generic;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Microsoft.Extensions.Logging;
 using SysprepHelper.Models;
 using SysprepHelper.Services;
 
 namespace SysprepHelper.ViewModels;
 
-internal partial class MainViewModel(ISysprepWorkflow workflow) : ViewModelBase
+internal partial class MainViewModel(
+		IReadinessService readinessService, ISysprepWorkflow workflow, ILogger<MainViewModel> logger,
+		Func<LocalAccountCredentials?> confirmSysprep) : ViewModelBase
 {
-    private readonly HashSet<string> _repairedPackages = new(StringComparer.OrdinalIgnoreCase);
+	private readonly HashSet<string> _repairedPackages = new(StringComparer.OrdinalIgnoreCase);
 
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CheckRows), nameof(StatusMessage))]
-    [NotifyCanExecuteChangedFor(nameof(RunCommand), nameof(DisableStoreUpdatesCommand))]
-    private ReadinessSnapshot _readiness = Unavailable("チェック結果を取得しています。", "システム情報を取得しています。");
+	[ObservableProperty]
+	[NotifyPropertyChangedFor(nameof(CheckRows), nameof(StatusMessage))]
+	[NotifyCanExecuteChangedFor(nameof(RunCommand), nameof(DisableStoreUpdatesCommand), nameof(ClearStoreUpdatePolicyCommand))]
+	private ReadinessSnapshot _readiness = Unavailable("チェック結果を取得しています。", "システム情報を取得しています。");
 
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(StatusMessage))]
-    [NotifyCanExecuteChangedFor(nameof(RunCommand))]
-    private bool _backupConfirmed;
+	[ObservableProperty]
+	[NotifyPropertyChangedFor(nameof(StatusMessage))]
+	private string? _readinessActionError;
 
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CanEditReadiness), nameof(HasResult), nameof(ResultTitle), nameof(StatusMessage))]
-    [NotifyCanExecuteChangedFor(nameof(RecheckCommand), nameof(RunCommand), nameof(DisableStoreUpdatesCommand),
-        nameof(OpenUpdateSettingsCommand), nameof(ReviewRemovalCommand), nameof(ConfirmRemovalCommand))]
-    private WorkflowOperation _operation;
+	[ObservableProperty]
+	[NotifyPropertyChangedFor(nameof(StatusMessage))]
+	private string? _answerCleanupWarning;
 
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasResult), nameof(ResultTitle), nameof(StatusMessage))]
-    private WorkflowOutcome _outcome;
+	[ObservableProperty]
+	[NotifyPropertyChangedFor(nameof(StatusMessage))]
+	[NotifyCanExecuteChangedFor(nameof(RunCommand))]
+	private bool _backupConfirmed;
 
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasLog))]
-    private SysprepResult? _lastRun;
+	[ObservableProperty]
+	[NotifyPropertyChangedFor(nameof(CanEditReadiness), nameof(HasResult), nameof(ResultTitle), nameof(StatusMessage))]
+	[NotifyCanExecuteChangedFor(nameof(RecheckCommand), nameof(RunCommand), nameof(DisableStoreUpdatesCommand),
+			nameof(ClearStoreUpdatePolicyCommand), nameof(OpenUpdateSettingsCommand), nameof(OpenNetworkSettingsCommand),
+			nameof(ReviewRemovalCommand), nameof(ConfirmRemovalCommand))]
+	private WorkflowOperation _operation;
 
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CanReviewRemoval))]
-    [NotifyCanExecuteChangedFor(nameof(ReviewRemovalCommand), nameof(ConfirmRemovalCommand))]
-    private AppxPackage? _removalTarget;
+	[ObservableProperty]
+	[NotifyPropertyChangedFor(nameof(HasResult), nameof(ResultTitle), nameof(StatusMessage))]
+	private WorkflowOutcome _outcome;
 
-    [ObservableProperty]
-    private string _resultMessage = "";
+	[ObservableProperty]
+	[NotifyPropertyChangedFor(nameof(HasLog))]
+	private SysprepResult? _lastRun;
 
-    [ObservableProperty]
-    private bool _isLogOpen;
+	[ObservableProperty]
+	[NotifyPropertyChangedFor(nameof(CanReviewRemoval))]
+	[NotifyCanExecuteChangedFor(nameof(ReviewRemovalCommand), nameof(ConfirmRemovalCommand))]
+	private AppxPackage? _removalTarget;
 
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CanReviewRemoval), nameof(StatusMessage))]
-    [NotifyCanExecuteChangedFor(nameof(ReviewRemovalCommand), nameof(CancelRemovalCommand), nameof(ConfirmRemovalCommand))]
-    private bool _isConfirmingRemoval;
+	[ObservableProperty]
+	private string _resultMessage = "";
 
-    public IReadOnlyList<CheckRow> CheckRows =>
-    [
-        new("Store アプリの自動更新を無効化する", Readiness.Store,
-            Readiness.Store.State == CheckState.NeedsAction ? "無効化" : null, DisableStoreUpdatesCommand),
-        new("Windows Update を完了する", Readiness.WindowsUpdate, "更新設定", OpenUpdateSettingsCommand),
-        new("インターネットから切断する", Readiness.Network)
-    ];
+	[ObservableProperty]
+	private bool _isLogOpen;
 
-    public bool HasResult => Outcome != WorkflowOutcome.None
-        || Operation is WorkflowOperation.RunningSysprep or WorkflowOperation.RemovingPackage;
-    public bool HasLog => !string.IsNullOrEmpty(LastRun?.Log);
-    public bool CanEditReadiness => Operation == WorkflowOperation.Idle;
-    public bool CanReviewRemoval => RemovalTarget is not null && !IsConfirmingRemoval;
+	[ObservableProperty]
+	[NotifyPropertyChangedFor(nameof(CanReviewRemoval), nameof(StatusMessage))]
+	[NotifyCanExecuteChangedFor(nameof(ReviewRemovalCommand), nameof(CancelRemovalCommand), nameof(ConfirmRemovalCommand))]
+	private bool _isConfirmingRemoval;
 
-    public string ResultTitle => Operation switch
-    {
-        WorkflowOperation.RunningSysprep => "Sysprep を実行しています",
-        WorkflowOperation.RemovingPackage => "パッケージを修復しています",
-        _ => Outcome switch
-        {
-            WorkflowOutcome.SysprepFailed => "Sysprep に失敗しました",
-            WorkflowOutcome.SysprepSucceeded => "Sysprep が完了しました",
-            WorkflowOutcome.PackageRemoved => "パッケージを修復しました",
-            WorkflowOutcome.RepairFailed => "パッケージの修復に失敗しました",
-            _ => ""
-        }
-    };
+	public IReadOnlyList<CheckRow> CheckRows =>
+	[
+			StoreCheckRow,
+				new("Windows Update を完了する", Readiness.WindowsUpdate, "更新設定", OpenUpdateSettingsCommand),
+				new("インターネットから切断する", Readiness.Network, "接続設定", OpenNetworkSettingsCommand)
+	];
 
-    public string StatusMessage => Operation switch
-    {
-        WorkflowOperation.RunningSysprep => "Sysprep の実行結果を待っています。",
-        WorkflowOperation.RemovingPackage => "対象パッケージの削除結果を確認しています。",
-        WorkflowOperation.CheckingReadiness => "事前チェックを実行しています。",
-        _ when !ChecksConfirmed => "事前チェックの結果を確認してください。",
-        _ when !BackupConfirmed => "バックアップイメージの保存を確認してください。",
-        _ when IsConfirmingRemoval => "削除する場合は、対象パッケージの完全名を確認してください。",
-        _ when HasResult => "Sysprep を再実行できます。",
-        _ => "Sysprep を実行できます。"
-    };
+	private CheckRow StoreCheckRow
+	{
+		get
+		{
+			const string title = "Store アプリの自動更新を無効化する";
+			var store = Readiness.Store;
+			return store.State switch
+			{
+				CheckState.NeedsAction => new(title, store, "無効化", DisableStoreUpdatesCommand),
+				CheckState.Confirmed => new(title, store, "設定解除", ClearStoreUpdatePolicyCommand),
+				_ => new(title, store)
+			};
+		}
+	}
 
-    private bool ChecksConfirmed =>
-        Readiness.Store.State == CheckState.Confirmed
-        && Readiness.WindowsUpdate.State == CheckState.Confirmed
-        && Readiness.Network.State == CheckState.Confirmed;
+	public bool HasResult => Outcome != WorkflowOutcome.None
+			|| Operation is WorkflowOperation.RunningSysprep or WorkflowOperation.RemovingPackage;
+	public bool HasLog => !string.IsNullOrEmpty(LastRun?.Log);
+	public bool CanEditReadiness => Operation == WorkflowOperation.Idle;
+	public bool CanReviewRemoval => RemovalTarget is not null && !IsConfirmingRemoval;
 
-    private bool CanRun() => CanEditReadiness && ChecksConfirmed && BackupConfirmed;
+	public string ResultTitle => Operation switch
+	{
+		WorkflowOperation.RunningSysprep => "Sysprep を実行しています",
+		WorkflowOperation.RemovingPackage => "パッケージを修復しています",
+		_ => Outcome switch
+		{
+			WorkflowOutcome.SysprepFailed => "Sysprep に失敗しました",
+			WorkflowOutcome.SysprepSucceeded => "Sysprep が完了しました",
+			WorkflowOutcome.PackageRemoved => "パッケージを修復しました",
+			WorkflowOutcome.PackageNotFound => "削除対象なし",
+			WorkflowOutcome.RepairFailed => "パッケージの修復に失敗しました",
+			_ => ""
+		}
+	};
 
-    private bool CanDisableStoreUpdates() => CanEditReadiness && Readiness.Store.State == CheckState.NeedsAction;
-    private bool CanChangeReadiness() => CanEditReadiness;
-    private bool CanStartRemovalReview() => CanEditReadiness && CanReviewRemoval;
-    private bool CanCancelRemoval() => IsConfirmingRemoval;
-    private bool CanConfirmRemoval() => CanEditReadiness && IsConfirmingRemoval && RemovalTarget is not null;
+	public string StatusMessage => Operation switch
+	{
+		WorkflowOperation.RunningSysprep => "Sysprep の実行結果を待っています。",
+		WorkflowOperation.RemovingPackage => "対象パッケージの削除結果を確認しています。",
+		WorkflowOperation.CheckingReadiness => "事前チェックを実行しています。",
+		_ when ReadinessActionError is { } error => error,
+		_ when AnswerCleanupWarning is { } warning => warning,
+		_ when !ChecksConfirmed => "すべての準備が完了すると実行できます。",
+		_ when !BackupConfirmed => "バックアップイメージの保存を確認してください。",
+		_ when IsConfirmingRemoval => "削除する場合は、対象パッケージの完全名を確認してください。",
+		_ when HasResult => "Sysprep を再実行できます。",
+		_ => "Sysprep を実行できます。"
+	};
 
-    [RelayCommand(CanExecute = nameof(CanChangeReadiness))]
-    private Task RecheckAsync() => RefreshReadinessAsync();
+	private bool ChecksConfirmed =>
+			Readiness.Store.State == CheckState.Confirmed
+			&& Readiness.WindowsUpdate.AllowsExecution
+			&& Readiness.Network.State == CheckState.Confirmed;
 
-    [RelayCommand(CanExecute = nameof(CanDisableStoreUpdates))]
-    private Task DisableStoreUpdatesAsync() => RefreshReadinessAsync(workflow.DisableStoreUpdatesAsync);
+	private bool CanRun() => CanEditReadiness && ChecksConfirmed && BackupConfirmed;
 
-    [RelayCommand(CanExecute = nameof(CanChangeReadiness))]
-    private Task OpenUpdateSettingsAsync() => RefreshReadinessAsync(workflow.OpenUpdateSettingsAsync);
+	private bool CanDisableStoreUpdates() => CanEditReadiness && Readiness.Store.State == CheckState.NeedsAction;
+	private bool CanClearStoreUpdatePolicy() => CanEditReadiness && Readiness.Store.State == CheckState.Confirmed;
+	private bool CanChangeReadiness() => CanEditReadiness;
+	private bool CanStartRemovalReview() => CanEditReadiness && CanReviewRemoval;
+	private bool CanCancelRemoval() => IsConfirmingRemoval;
+	private bool CanConfirmRemoval() => CanEditReadiness && IsConfirmingRemoval && RemovalTarget is not null;
 
-    private async Task RefreshReadinessAsync(Func<Task>? beforeCheck = null)
-    {
-        if (!CanEditReadiness)
-        {
-            return;
-        }
+	[RelayCommand(CanExecute = nameof(CanChangeReadiness))]
+	private Task RecheckAsync() => RefreshReadinessAsync();
 
-        Operation = WorkflowOperation.CheckingReadiness;
-        try
-        {
-            if (beforeCheck is not null)
-            {
-                await beforeCheck();
-            }
+	internal Task InitializeAsync(Func<Task<string?>> cleanup) =>
+			RefreshReadinessAsync(async () => AnswerCleanupWarning = await cleanup());
 
-            Readiness = await workflow.CheckReadinessAsync();
-        }
-        catch (Exception)
-        {
-            Readiness = Unavailable("状態を確認できませんでした。「再チェック」を選択してください。", "システム情報を取得できませんでした。");
-        }
-        finally
-        {
-            Operation = WorkflowOperation.Idle;
-        }
-    }
+	[RelayCommand(CanExecute = nameof(CanDisableStoreUpdates))]
+	private Task DisableStoreUpdatesAsync() => CanDisableStoreUpdates()
+			? RefreshReadinessAsync(() => RunReadinessActionAsync(
+					readinessService.DisableStoreUpdatesAsync,
+					"Store の自動更新ポリシーを変更できませんでした。管理者権限とポリシーを確認してください。"))
+			: Task.CompletedTask;
 
-    [RelayCommand(CanExecute = nameof(CanRun))]
-    private async Task RunAsync()
-    {
-        if (!CanRun())
-        {
-            return;
-        }
+	[RelayCommand(CanExecute = nameof(CanClearStoreUpdatePolicy))]
+	private Task ClearStoreUpdatePolicyAsync() => CanClearStoreUpdatePolicy()
+			? RefreshReadinessAsync(() => RunReadinessActionAsync(
+					readinessService.ClearStoreUpdatePolicyAsync,
+					"Store の自動更新設定を解除できませんでした。管理者権限とポリシーを確認してください。"))
+			: Task.CompletedTask;
 
-        Operation = WorkflowOperation.RunningSysprep;
-        Outcome = WorkflowOutcome.None;
-        RemovalTarget = null;
-        IsConfirmingRemoval = false;
-        IsLogOpen = false;
-        LastRun = null;
-        ResultMessage = "";
+	[RelayCommand(CanExecute = nameof(CanChangeReadiness))]
+	private Task OpenUpdateSettingsAsync() => RefreshReadinessAsync(() => RunReadinessActionAsync(
+			readinessService.OpenUpdateSettingsAsync,
+			"更新設定を開けませんでした。Windows の設定から「Windows Update」を開いてください。"));
 
-        try
-        {
-            var result = await workflow.RunSysprepAsync();
-            LastRun = result;
-            ResultMessage = result.Message;
+	[RelayCommand(CanExecute = nameof(CanChangeReadiness))]
+	private Task OpenNetworkSettingsAsync() => RefreshReadinessAsync(() => RunReadinessActionAsync(
+			readinessService.OpenNetworkSettingsAsync,
+			"接続設定を開けませんでした。Windows の設定から「ネットワークとインターネット」を開いてください。"));
 
-            if (result.Succeeded)
-            {
-                Outcome = WorkflowOutcome.SysprepSucceeded;
-            }
-            else
-            {
-                ShowSysprepFailure(result);
-            }
-        }
-        catch (Exception)
-        {
-            ResultMessage = "Sysprep の実行結果を取得できませんでした。";
-            Outcome = WorkflowOutcome.SysprepFailed;
-        }
-        finally
-        {
-            Operation = WorkflowOperation.Idle;
-        }
-    }
+	private async Task RunReadinessActionAsync(Func<Task> action, string errorMessage)
+	{
+		try
+		{
+			await action();
+		}
+		catch (Exception error)
+		{
+			logger.LogWarning(error, "{ActionError}", errorMessage);
+			ReadinessActionError = errorMessage;
+		}
+	}
 
-    private void ShowSysprepFailure(SysprepResult result)
-    {
-        if (result.Package is not { } package || string.IsNullOrWhiteSpace(package.FullName))
-        {
-            ResultMessage = "今回の実行ログから原因パッケージを特定できませんでした。";
-        }
-        else
-        {
-            RemovalTarget = package;
-            if (_repairedPackages.Contains(package.FullName))
-            {
-                ResultMessage = "修復済みのパッケージで同じ問題が再発しました。";
-            }
-        }
+	private async Task RefreshReadinessAsync(Func<Task>? beforeCheck = null)
+	{
+		if (!CanEditReadiness)
+		{
+			return;
+		}
 
-        Outcome = WorkflowOutcome.SysprepFailed;
-    }
+		Operation = WorkflowOperation.CheckingReadiness;
+		ReadinessActionError = null;
+		try
+		{
+			if (beforeCheck is not null)
+			{
+				await beforeCheck();
+			}
 
-    [RelayCommand(CanExecute = nameof(CanStartRemovalReview))]
-    private void ReviewRemoval()
-    {
-        if (CanStartRemovalReview())
-        {
-            IsConfirmingRemoval = true;
-        }
-    }
+			Readiness = await readinessService.CheckReadinessAsync();
+		}
+		catch (Exception error)
+		{
+			logger.LogWarning(error, "Could not refresh the readiness snapshot.");
+			Readiness = Unavailable("状態を確認できませんでした。「再チェック」を選択してください。", "システム情報を取得できませんでした。");
+		}
+		finally
+		{
+			Operation = WorkflowOperation.Idle;
+		}
+	}
 
-    [RelayCommand(CanExecute = nameof(CanCancelRemoval))]
-    private void CancelRemoval() => IsConfirmingRemoval = false;
+	[RelayCommand(CanExecute = nameof(CanRun))]
+	private async Task RunAsync()
+	{
+		if (!CanRun())
+		{
+			return;
+		}
 
-    [RelayCommand(CanExecute = nameof(CanConfirmRemoval))]
-    private async Task ConfirmRemovalAsync()
-    {
-        if (!CanConfirmRemoval() || RemovalTarget is not { } package)
-        {
-            return;
-        }
+		using var credentials = confirmSysprep();
+		if (credentials is null || !CanEditReadiness)
+		{
+			return;
+		}
 
-        Operation = WorkflowOperation.RemovingPackage;
-        Outcome = WorkflowOutcome.None;
-        IsConfirmingRemoval = false;
-        ResultMessage = "";
+		Operation = WorkflowOperation.CheckingReadiness;
+		ReadinessActionError = null;
+		try
+		{
+			await RefreshRequiredReadinessAsync();
+			if (!ChecksConfirmed || !BackupConfirmed)
+			{
+				return;
+			}
 
-        try
-        {
-            var repair = await workflow.RemovePackageAsync(package);
-            ResultMessage = repair.Message;
-            if (repair.RemovalVerified)
-            {
-                _repairedPackages.Add(package.FullName);
-                RemovalTarget = null;
-                Outcome = WorkflowOutcome.PackageRemoved;
-            }
-            else
-            {
-                Outcome = WorkflowOutcome.RepairFailed;
-            }
-        }
-        catch (Exception)
-        {
-            ResultMessage = "対象パッケージの削除結果を確認できませんでした。";
-            Outcome = WorkflowOutcome.RepairFailed;
-        }
-        finally
-        {
-            Operation = WorkflowOperation.Idle;
-        }
-    }
+			Operation = WorkflowOperation.RunningSysprep;
+			Outcome = WorkflowOutcome.None;
+			RemovalTarget = null;
+			IsConfirmingRemoval = false;
+			IsLogOpen = false;
+			LastRun = null;
+			ResultMessage = "";
 
-    private static ReadinessSnapshot Unavailable(string message, string systemInfo)
-    {
-        var unknown = new CheckResult(CheckState.Unknown, message);
-        return new(systemInfo, unknown, unknown, unknown);
-    }
+			var result = await workflow.RunSysprepAsync(credentials);
+			LastRun = result;
+			ResultMessage = result.Message;
+
+			if (result.Succeeded)
+			{
+				Outcome = WorkflowOutcome.SysprepSucceeded;
+			}
+			else
+			{
+				ShowSysprepFailure(result);
+			}
+		}
+		catch (Exception)
+		{
+			ResultMessage = "Sysprep の実行結果を取得できませんでした。";
+			Outcome = WorkflowOutcome.SysprepFailed;
+		}
+		finally
+		{
+			Operation = WorkflowOperation.Idle;
+		}
+	}
+
+	private async Task RefreshRequiredReadinessAsync()
+	{
+		try
+		{
+			var latest = await readinessService.CheckRequiredReadinessAsync();
+			// A successful required check does not replace the last optional search result.
+			var update = latest.WindowsUpdate.State == CheckState.Confirmed && Readiness.WindowsUpdate.AllowsExecution
+					? Readiness.WindowsUpdate
+					: latest.WindowsUpdate;
+			Readiness = Readiness with { Store = latest.Store, WindowsUpdate = update, Network = latest.Network };
+		}
+		catch (Exception error)
+		{
+			logger.LogWarning(error, "Could not refresh the required checks before starting Sysprep.");
+			Readiness = Unavailable("実行直前の状態を確認できませんでした。「再チェック」を選択してください。", Readiness.SystemInfo);
+		}
+	}
+
+	private void ShowSysprepFailure(SysprepResult result)
+	{
+		if (result.Package is not { } package || string.IsNullOrWhiteSpace(package.FullName))
+		{
+			if (result.Started)
+			{
+				ResultMessage += $"{Environment.NewLine}今回の実行ログから原因パッケージを特定できませんでした。";
+			}
+		}
+		else
+		{
+			RemovalTarget = package;
+			if (_repairedPackages.Contains(package.FullName))
+			{
+				ResultMessage += $"{Environment.NewLine}修復済みのパッケージで同じ問題が再発しました。";
+			}
+		}
+
+		Outcome = WorkflowOutcome.SysprepFailed;
+	}
+
+	[RelayCommand(CanExecute = nameof(CanStartRemovalReview))]
+	private void ReviewRemoval()
+	{
+		if (CanStartRemovalReview())
+		{
+			IsConfirmingRemoval = true;
+		}
+	}
+
+	[RelayCommand(CanExecute = nameof(CanCancelRemoval))]
+	private void CancelRemoval() => IsConfirmingRemoval = false;
+
+	[RelayCommand(CanExecute = nameof(CanConfirmRemoval))]
+	private async Task ConfirmRemovalAsync()
+	{
+		if (!CanConfirmRemoval() || RemovalTarget is not { } package)
+		{
+			return;
+		}
+
+		Operation = WorkflowOperation.RemovingPackage;
+		Outcome = WorkflowOutcome.None;
+		IsConfirmingRemoval = false;
+		ResultMessage = "";
+
+		try
+		{
+			var repair = await workflow.RemovePackageAsync(package);
+			ResultMessage = repair.Message;
+			if (repair.RemovalVerified)
+			{
+				if (repair.TargetFound)
+				{
+					_repairedPackages.Add(package.FullName);
+				}
+
+				RemovalTarget = null;
+				Outcome = repair.TargetFound ? WorkflowOutcome.PackageRemoved : WorkflowOutcome.PackageNotFound;
+			}
+			else
+			{
+				Outcome = WorkflowOutcome.RepairFailed;
+			}
+		}
+		catch (Exception)
+		{
+			ResultMessage = "対象パッケージの削除結果を確認できませんでした。";
+			Outcome = WorkflowOutcome.RepairFailed;
+		}
+		finally
+		{
+			Operation = WorkflowOperation.Idle;
+		}
+	}
+
+	private static ReadinessSnapshot Unavailable(string message, string systemInfo)
+	{
+		var unknown = new CheckResult(CheckState.Unknown, message);
+		return new(systemInfo, unknown, unknown, unknown);
+	}
 }

@@ -133,3 +133,6 @@ trush/
 .env
 /*.json
 media/
+unattend.xml
+.sysprephelper/
+/logs/

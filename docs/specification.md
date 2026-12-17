@@ -18,10 +18,11 @@ GUIはチェックリスト形式とし、担当者が正しい実行手順を�
 - Lightテーマ、WPF / MVVMで実装する。
 - フォント：Segoe UI / Yu Gothic UI
 - 実行前チェックと実行結果を同一画面に配置する。
-- 正常時は左端にチェックマークを表示し、異常時のみ対処方法・操作ボタンを表示する。
-  - ![確認済み](../assets/icons/ok.svg) 確認済み：チェックマークのみ
-  - ![要対応](../assets/icons/break.svg) 要対応：問題の内容と対処ボタンを表示
+- 正常時は左端にチェックマークを表示し、要対応・確認不能の場合は理由を表示する。Store の「設定解除」、Windows Update の「更新設定」、ネットワークの「接続設定」は正常時にも表示する。
+  - ![確認済み](../assets/icons/ok.svg) 確認済み：チェックマークを表示
+  - ![要対応](../assets/icons/break.svg) 要対応：理由と対処方法を表示し、画面から操作できる項目には対処ボタンを表示
   - ![確認不能](../assets/icons/unknown.svg) 確認不能：理由を表示
+  - ![通知](../assets/icons/info.svg) 通知：未適用の更新など、実行を妨げない情報を表示
   - アイコンはSVGにして着色
 - Windows UpdateにはWindows設定を開く「更新設定」ボタンを常時表示する。
 - バックアップの確認のみ手動チェックボックスとする。
@@ -55,12 +56,11 @@ GUIはチェックリスト形式とし、担当者が正しい実行手順を�
 
 ## 3. 機能要件
 
-- Storeアプリ自動更新の設定確認・無効化
+- Storeアプリ自動更新の設定確認・無効化・設定解除
 - Windows Updateの完了確認
 - SavePointの取得確認
 - ネットワークの切断確認
-- unattend.xml → アプリ内部で管理
-  - 認証情報を含む実運用用の unattend.xml は公開リポジトリに含めないこと。
+- 認証情報を除いた `unattend.template.xml` を配置する。応答ファイルは GUI の入力から実行直前に生成する。
 - Sysprep実行・再実行
 - エラーログの表示・自動解析
 - Appxパッケージの状態取得・削除
@@ -81,22 +81,30 @@ PowerShellはバックグラウンドで実行する。
 
 2. Storeアプリの自動更新
 
-   以下のレジストリ値を取得する。
+   `HKLM\SOFTWARE\Policies\Microsoft\WindowsStore` の `AutoDownload` を確認する。
 
-   ```csharp
-   HKLM\SOFTWARE\Policies\Microsoft\WindowsStore
-   AutoDownload = 2 (DWORD)
-   ```
+   | 現在の設定 | チェック結果 | 表示する操作 |
+   | --- | --- | --- |
+   | 未設定、または DWORD の `2` 以外 | 要対応 | 「無効化」で `AutoDownload` に DWORD の `2` を設定する |
+   | DWORD の `2` が設定済み | 確認済み | 「設定解除」で `AutoDownload` の値だけを削除する |
+   | 設定を取得できない | 確認不能 | 取得できなかった理由を表示し、「再チェック」で確認する |
 
-   未設定または設定値が異なる場合、C#からレジストリを変更する「無効化」ボタンを表示する。変更後は設定値を再取得する。
-
-   [image](https://www.google.com/s2/favicons?domain=https://learn.microsoft.com&sz=32)
+   「設定解除」は、このポリシーによる制御を外し、Microsoft Store アプリ側で自動更新を管理できる状態に戻す。どちらの操作後も設定値を再取得し、チェック結果とボタン表示を更新する。
 
 3. Windows Update
 
    Microsoft公式のWindows Update Agent（WUA）APIをC#から利用する。
    - 更新処理中か：`IUpdateInstaller.IsBusy`
    - 再起動が必要か：`ISystemInformation.RebootRequired`
+   - 未適用の更新：更新処理中・再起動待ちのどちらでもない場合に、`IUpdateSearcher.Online = false` を設定し、`Search("IsInstalled=0 AND IsHidden=0")` でローカルの更新情報を検索する。検索結果は Windows が保持している情報に基づくため、最新の更新状況を保証しない。
+
+   | 判定 | 表示と実行条件 |
+   | --- | --- |
+   | 更新処理なし・再起動不要・検索結果が 0 件 | 「確認済み」を表示する。 |
+   | 更新処理なし・再起動不要・未適用更新あり | 「通知」を表示する。ほかの実行条件を満たせば Sysprep を実行できる。 |
+   | 更新処理中または再起動待ち | 「要対応」を表示し、処理の完了または再起動後の再チェックを案内する。 |
+   | 更新処理・再起動要求の取得失敗 | 「確認不能」を表示する。更新処理中または再起動待ちを確認できた場合は「要対応」を優先する。 |
+   | 未適用更新の検索だけが失敗 | 検索結果は「確認不能」として表示する。更新処理なし・再起動不要が確認済みで、ほかの実行条件を満たせば Sysprep を実行できる。 |
 
    「更新設定」ボタンからWindowsの設定画面を開く。
 
@@ -104,56 +112,62 @@ PowerShellはバックグラウンドで実行する。
 
 4. インターネット接続
 
-   LAN・Wi-Fiなどの接続状態を取得し、切断されているかを確認する。
+   Network List Manager API から IPv4・IPv6 のインターネット接続状態を取得する。いずれかにインターネット接続があれば「要対応」、両方ともインターネット接続がなければ「確認済み」、取得に失敗した場合は「確認不能」とする。
 
-   具体的な判定方法は要検証。
+   「インターネットから切断する」の右端に、接続状態を問わず「接続設定」を表示する。`ms-settings:network-status` で Windows の「ネットワークとインターネット」を開く。担当者が有線 LAN・Wi-Fi を切断し、「再チェック」で切断後の状態を確認する。
 
 5. バックアップイメージ
 
    担当者による手動チェックボックスとする。
 
-   すべての準備が完了した場合のみSysprep実行を許可する。
+   実行に必要なチェックとバックアップ確認が完了した場合のみ Sysprep 実行を許可する。
 
 ### ③ Sysprep実行
 
-既存の運用で使用している、[Run-Sysprep.cmd](L:\Cloud\Project2\職場の通常業務以外\Windowsクローン作業資料\Programs_Setup\Run-Sysprep.cmd)、[unattend.xml](L:\Cloud\Project2\職場の通常業務以外\Windowsクローン作業資料\Programs_Setup\unattend.xml)を利用する。
+既存の運用ファイルは `L:\Cloud\Project2\職場の通常業務以外\Windowsクローン作業資料\Programs\_Setup` の `Run-Sysprep.cmd` と `unattend.xml` を参照する。
 
 [Sysprep を用いたイメージクローン 検証：レンタルPC版](https://app.notion.com/p/3aa711e17cdd80f19669da4429364262)
 
 1. Sysprep実行ボタン
 
-   `Run-Sysprep.cmd` の処理をC#に移植する。
+   `Run-Sysprep.cmd` の実行条件を引き継ぐ。実行確認画面で展開先のローカル管理者名とパスワードを入力し、成功後の自動シャットダウンと WinPE 版 True Image でのバックアップを案内する。
+
+   確認後、起動直前に Store 自動更新設定、Windows Update の更新処理・再起動要求、インターネット接続状態を再取得する。必須条件を満たさない場合はチェック結果を画面に反映し、起動を見送る。未適用更新の検索結果は前回の通知を維持する。
 
    ```csharp
-   sysprep.exe /generalize /oobe /shutdown /unattend:"<unattend.xmlの絶対パス>"
+   sysprep.exe /generalize /oobe /shutdown /unattend:"<生成した応答ファイルの絶対パス>"
    ```
+
+   必須チェックの通過後に、USB 上のテンプレートを読み、`oobeSystem` の `LocalAccount` の名前とパスワードを設定する。Administrators グループ、PC 名の自動生成、地域設定、OOBE などの展開設定はテンプレートから引き継ぐ。
+
+   応答ファイルは実行ファイルと同じドライブの `.sysprephelper/` に生成する。終了結果を取得できた場合は生成ファイルを削除し、削除に失敗した場合は手動削除先を表示する。起動時にも同じフォルダーのアプリ生成ファイルを掃除する。Windows Setup が Panther に保存したキャッシュは、以降の構成パスで使用される。
 
 2. Sysprep失敗時
 
    [Fix Sysprep Appx errors.ps1](https://github.com/guyrleech/Microsoft/blob/master/Fix%20Sysprep%20Appx%20errors.ps1?utm_source=chatgpt.com) のログ解析処理をC#に移植する。
-   - `setupact.log` から今回のエラーを抽出する。
+   - 起動直前の `setupact.log` と `setuperr.log` を基準に今回分を抽出する。
    - 正規表現で原因パッケージの完全名を取得する。
-   - 原因と対処内容をGUIに表示する。
+   - 原因と対処内容をGUIに表示する。アプリ側で保存するログには時刻、処理名、エラーコード、特定したパッケージ完全名を記録する。
 
 3. パッケージ削除ボタン
 
    担当者の確認後、C#からPowerShellを呼び出す。
 
    ```csharp
-   Remove-AppxPackage -Package $packageFullName -ErrorAction Stop
+   Remove-AppxPackage -Package $packageFullName -AllUsers -ErrorAction Stop
+   Remove-AppxProvisionedPackage -Online -PackageName $packageFullName -ErrorAction Stop
    ```
 
-   削除結果を確認する。削除不能・原因不明の場合はエラーを表示する。
+   各操作は、今回のログで特定し担当者が確認した完全名が、それぞれの一覧に存在する場合に行う。登録削除とプロビジョニング解除を個別に確認し、成功・失敗・対象なしを画面と履歴に表示する。
 
 ### ④ Sysprep再実行
 
-修復成功後、Sysprep実行ボタンを再度有効化する。
+Sysprep の再実行は、現在の必須チェックとバックアップ確認が完了し、処理中の操作がない場合に許可する。原因不明・修復失敗・同一原因の再発は実行結果として表示する。原因パッケージを特定できない場合はパッケージ削除を無効にする。
 
 ③〜④を繰り返す。
 
 **補足・未検証事項**
 
-- `IUpdateSearcher.Search()` は未適用更新の検索機能。今回は最新バージョンの確認が目的ではなく、オフラインでも動作させたいので必須機能から除外した。
 - Store自動更新抑制の実効性、Windows Updateの状態判定精度、インターネット切断判定、全ユーザーに対するAppx削除方法は実機検証が必要。
 
 変更があります。主に以下の4点です。
@@ -172,7 +186,7 @@ PowerShellはバックグラウンドで実行する。
 - Windows Update状態：WUA API
 - ネットワーク接続状態
 - Sysprep実行ログ：`Sysprep\Panther\setupact.log`、`setuperr.log`
-- Windows展開設定：`unattend.xml`
+- Windows展開設定：`unattend.template.xml` と GUI の入力
 - Appxパッケージ情報：修復時に必要に応じて取得
 
 ### 対応履歴
@@ -186,6 +200,7 @@ PowerShellはバックグラウンドで実行する。
 - 発生日時
 
 対応履歴は保守・調査目的で保存し、パッケージの削除判定には使用しない。
+シャットダウンでアプリが終了結果を取得できない場合に備え、起動要求を先に記録し、処理中にも今回分の診断ログを保存する。
 
 具体的なデータモデルは実データの取得・検証後に確定する。
 
@@ -196,7 +211,7 @@ PowerShellはバックグラウンドで実行する。
 - PowerShell：Appxパッケージ管理
 - Microsoft.Win32：レジストリ操作
 - Windows Update Agent API：Windows Update状態取得
-- System.Net.NetworkInformation：ネットワーク状態取得（採用候補）
+- Network List Manager API：IPv4・IPv6 のインターネット接続状態取得
 - System.Diagnostics.Process：外部コマンド・Sysprep実行
 - System.IO：ログ読み込み・保存
 - System.Text.RegularExpressions：ログ解析
@@ -209,7 +224,7 @@ PowerShellはバックグラウンドで実行する。
 ```
 SysprepHelper/
 ├─ SysprepHelper.exe
-├─ unattend.xml
+├─ unattend.template.xml
 ├─ history.json
 └─ logs/
 ```
@@ -218,9 +233,9 @@ SysprepHelper/
 - オフライン動作
 - ドライブレター非依存
 - 履歴・ログはUSB側に保存
-- `unattend.xml` はアプリ側で管理
+- 生成した応答ファイルは USB 側の `.sysprephelper/` で管理
 - 認証情報はログに出力しない
 
 参考コードを転用する場合はMITライセンスに従う。
 
-※配布構成はSingle-file形式を想定。ネットワーク状態の具体的な判定方法は未確定。
+※配布構成はSingle-file形式を想定。

@@ -4,6 +4,7 @@
     <OutputType>WinExe</OutputType>
     <AssemblyName>SysprepHelper</AssemblyName>
     <ApplicationIcon>assets\icons\favicon.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
     <TargetFramework>net10.0-windows</TargetFramework>
     <Nullable>enable</Nullable>
     <UseWPF>true</UseWPF>
@@ -19,6 +20,7 @@
     <InternalsVisibleTo Include="SysprepHelper.Tests" />
     <Resource Include="assets\icons\*.svg" />
     <Resource Include="assets\icons\favicon.ico" />
+    <None Update="unattend.template.xml" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

@@ -5,9 +5,6 @@ namespace SysprepHelper.Services;
 
 internal interface ISysprepWorkflow
 {
-    Task<ReadinessSnapshot> CheckReadinessAsync();
-    Task DisableStoreUpdatesAsync();
-    Task OpenUpdateSettingsAsync();
-    Task<SysprepResult> RunSysprepAsync();
+    Task<SysprepResult> RunSysprepAsync(LocalAccountCredentials credentials);
     Task<RepairResult> RemovePackageAsync(AppxPackage package);
 }
