@@ -8,36 +8,46 @@ using SysprepHelper.Models;
 
 namespace SysprepHelper.Services;
 
-internal sealed record SysprepLogBaseline(string? Activity, string? Errors);
-
 internal sealed record SysprepDiagnostics(
     string Activity, string Errors, AppxPackage? Package, string? ErrorCode, bool ReadIncomplete);
 
-internal static partial class SysprepLogReader
+internal sealed partial class SysprepLogReader(string directory)
 {
     public const string ActivityFile = "setupact.log";
     public const string ErrorFile = "setuperr.log";
 
-    public static SysprepLogBaseline Mark(string directory) =>
-        new(ReadLog(directory, ActivityFile), ReadLog(directory, ErrorFile));
+    private readonly string? _activityBaseline = ReadLog(directory, ActivityFile, missingAsEmpty: true);
+    private readonly string? _errorsBaseline = ReadLog(directory, ErrorFile, missingAsEmpty: true);
+    private List<LogEntry> _activity = [];
+    private List<LogEntry> _errors = [];
 
-    public static SysprepDiagnostics Read(string directory, SysprepLogBaseline baseline, DateTime startedAt)
+    public SysprepDiagnostics Read(DateTime startedAt)
     {
-        var current = Mark(directory);
-        var activity = Parse(baseline.Activity, current.Activity, startedAt);
-        var errors = Parse(baseline.Errors, current.Errors, startedAt);
-        var entries = activity.Concat(errors).OrderBy(entry => entry.Timestamp).ToArray();
+        var activityRead = Refresh(ActivityFile, _activityBaseline, startedAt, ref _activity);
+        var errorsRead = Refresh(ErrorFile, _errorsBaseline, startedAt, ref _errors);
+        var entries = _activity.Concat(_errors).OrderBy(entry => entry.Timestamp).ToArray();
         var package = entries.LastOrDefault(entry => entry.Package is not null)?.Package;
         var code = entries.LastOrDefault(entry => entry.AppxErrorCode is not null)?.AppxErrorCode
             ?? entries.LastOrDefault(entry => entry.ErrorCode is not null)?.ErrorCode;
         return new(
-            string.Join(Environment.NewLine, activity.Select(entry => entry.Text)),
-            string.Join(Environment.NewLine, errors.Select(entry => entry.Text)),
-            package, code,
-            baseline.Activity is null || baseline.Errors is null || current.Activity is null || current.Errors is null);
+            string.Join(Environment.NewLine, _activity.Select(entry => entry.Text)),
+            string.Join(Environment.NewLine, _errors.Select(entry => entry.Text)),
+            package, code, !activityRead || !errorsRead);
     }
 
-    private static string? ReadLog(string directory, string fileName)
+    private bool Refresh(string fileName, string? baseline, DateTime startedAt, ref List<LogEntry> lastRead)
+    {
+        var current = ReadLog(directory, fileName, missingAsEmpty: lastRead.Count == 0);
+        if (baseline is null || current is null)
+        {
+            return false;
+        }
+
+        lastRead = Parse(baseline, current, startedAt);
+        return true;
+    }
+
+    private static string? ReadLog(string directory, string fileName, bool missingAsEmpty)
     {
         try
         {
@@ -48,11 +58,11 @@ internal static partial class SysprepLogReader
         }
         catch (FileNotFoundException)
         {
-            return "";
+            return missingAsEmpty ? "" : null;
         }
         catch (DirectoryNotFoundException)
         {
-            return "";
+            return missingAsEmpty ? "" : null;
         }
         catch (IOException)
         {
@@ -64,14 +74,9 @@ internal static partial class SysprepLogReader
         }
     }
 
-    private static List<LogEntry> Parse(string? before, string? after, DateTime startedAt)
+    private static List<LogEntry> Parse(string before, string after, DateTime startedAt)
     {
         var entries = new List<LogEntry>();
-        if (before is null || after is null)
-        {
-            return entries;
-        }
-
         var startSecond = startedAt.AddTicks(-(startedAt.Ticks % TimeSpan.TicksPerSecond));
         var appended = after.StartsWith(before, StringComparison.Ordinal);
         var current = appended ? after[before.Length..] : after;

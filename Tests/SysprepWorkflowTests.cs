@@ -106,15 +106,55 @@ public sealed class SysprepWorkflowTests : IDisposable
     }
 
     [Fact]
+    public async Task WorkflowKeepsActivityDiagnosticsWhenOnlyTheErrorLogRemainsReadable()
+    {
+        CopyTemplate();
+        using var credentials = TestCredentials.Create();
+        var activity = Path.Combine(_paths.PantherDirectory, SysprepLogReader.ActivityFile);
+        var errors = Path.Combine(_paths.PantherDirectory, SysprepLogReader.ErrorFile);
+        FileStream? lockedActivity = null;
+        var runner = new StubRunner(async _ =>
+        {
+            File.WriteAllText(activity, PackageLine(DateTime.Now, Photos));
+            await WaitForSavedLogAsync(SysprepLogReader.ActivityFile);
+
+            lockedActivity = File.Open(activity, FileMode.Open, FileAccess.Read, FileShare.None);
+            File.WriteAllText(errors,
+                $"{DateTime.Now:yyyy-MM-dd HH:mm:ss}, Error SYSPRP Failed to remove apps for the current user: 0x80073CF2\n");
+            await WaitForSavedLogAsync(SysprepLogReader.ErrorFile);
+            return new WindowsProcessResult(1, "");
+        });
+
+        SysprepResult failed;
+        try
+        {
+            failed = await CreateWorkflow(runner).RunSysprepAsync(credentials);
+        }
+        finally
+        {
+            lockedActivity?.Dispose();
+        }
+
+        var logs = Path.Combine(_temporary.FullName, "logs");
+        var savedActivity = Directory.GetFiles(logs, SysprepLogReader.ActivityFile, SearchOption.AllDirectories).Single();
+        var savedErrors = Directory.GetFiles(logs, SysprepLogReader.ErrorFile, SearchOption.AllDirectories).Single();
+        Assert.Equal(Photos, failed.Package?.FullName);
+        Assert.Equal("0x80073CF2", failed.ErrorCode);
+        Assert.Contains(Photos, failed.Log);
+        Assert.Contains(Photos, File.ReadAllText(savedActivity));
+        Assert.Contains("0x80073CF2", File.ReadAllText(savedErrors));
+    }
+
+    [Fact]
     public void RewrittenLogImportsOnlyNewTimestampedEntries()
     {
         var path = Path.Combine(_paths.PantherDirectory, SysprepLogReader.ActivityFile);
         var startedAt = new DateTime(2026, 12, 17, 10, 0, 0, 500);
         File.WriteAllText(path, PackageLine(startedAt.AddDays(-1), OlderPhotos));
-        var baseline = SysprepLogReader.Mark(_paths.PantherDirectory);
+        var reader = new SysprepLogReader(_paths.PantherDirectory);
         File.WriteAllText(path, PackageLine(startedAt, OlderPhotos) + PackageLine(startedAt.AddSeconds(1), Photos));
 
-        var logs = SysprepLogReader.Read(_paths.PantherDirectory, baseline, startedAt);
+        var logs = reader.Read(startedAt);
         Assert.Equal(Photos, logs.Package?.FullName);
         Assert.DoesNotContain(OlderPhotos, logs.Activity);
     }
@@ -263,6 +303,16 @@ public sealed class SysprepWorkflowTests : IDisposable
     }
 
     private void CopyTemplate() => File.Copy(Path.Combine(AppContext.BaseDirectory, "unattend.template.xml"), _paths.AnswerTemplate);
+
+    private async Task WaitForSavedLogAsync(string fileName)
+    {
+        var logs = Path.Combine(_temporary.FullName, "logs");
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        while (!Directory.EnumerateFiles(logs, fileName, SearchOption.AllDirectories).Any(path => new FileInfo(path).Length > 0))
+        {
+            await Task.Delay(20, timeout.Token);
+        }
+    }
 
     private WindowsSysprepWorkflow CreateWorkflow(IWindowsProcessRunner runner) =>
         new(_paths, runner, new AppxRepairService(_paths, runner), new SysprepArtifactStore(_paths),

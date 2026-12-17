@@ -52,13 +52,13 @@ internal sealed class WindowsSysprepWorkflow(
     private async Task<SysprepResult> ExecuteSysprepAsync(string answerPath)
     {
         var start = CreateStartInfo(answerPath);
-        var baseline = SysprepLogReader.Mark(paths.PantherDirectory);
+        var logReader = new SysprepLogReader(paths.PantherDirectory);
         var runId = $"{DateTimeOffset.UtcNow:yyyyMMdd-HHmmss}-{Guid.NewGuid():N}";
         var startedAt = DateTime.Now;
         var historySaved = Save(() => artifacts.AppendHistory(Entry(runId, "Sysprep", "開始要求", "Sysprep の起動を要求しました。")));
         WindowsProcessResult process;
         var logSaved = true;
-        SysprepDiagnostics? previous = null;
+        SysprepDiagnostics? lastSaved = null;
         try
         {
             var execution = processes.RunAsync(start);
@@ -70,11 +70,11 @@ internal sealed class WindowsSysprepWorkflow(
                     break;
                 }
 
-                var snapshot = SysprepLogReader.Read(paths.PantherDirectory, baseline, startedAt);
-                if (snapshot != previous && (snapshot.Activity.Length > 0 || snapshot.Errors.Length > 0))
+                var snapshot = logReader.Read(startedAt);
+                if (snapshot != lastSaved && (snapshot.Activity.Length > 0 || snapshot.Errors.Length > 0))
                 {
                     logSaved &= SaveLogs(runId, snapshot);
-                    previous = snapshot;
+                    lastSaved = snapshot;
                 }
             }
 
@@ -90,18 +90,7 @@ internal sealed class WindowsSysprepWorkflow(
             return new(false, WithWarnings(errorMessage, logSaved && historySaved, false), "", $"0x{error.HResult:X8}", Started: false);
         }
 
-        var diagnostics = SysprepLogReader.Read(paths.PantherDirectory, baseline, startedAt);
-        if (previous is not null && diagnostics.ReadIncomplete)
-        {
-            diagnostics = diagnostics with
-            {
-                Activity = diagnostics.Activity.Length > 0 ? diagnostics.Activity : previous.Activity,
-                Errors = diagnostics.Errors.Length > 0 ? diagnostics.Errors : previous.Errors,
-                Package = diagnostics.Package ?? previous.Package,
-                ErrorCode = diagnostics.ErrorCode ?? previous.ErrorCode
-            };
-        }
-
+        var diagnostics = logReader.Read(startedAt);
         logSaved &= SaveLogs(runId, diagnostics);
         var succeeded = process.ExitCode == 0;
         var package = succeeded ? null : diagnostics.Package;
