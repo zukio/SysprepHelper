@@ -60,8 +60,7 @@ GUIはチェックリスト形式とし、担当者が正しい実行手順を�
 - Windows Updateの完了確認
 - SavePointの取得確認
 - ネットワークの切断確認
-- unattend.xml → アプリ内部で管理
-  - 認証情報を含む実運用用の unattend.xml は公開リポジトリに含めないこと。
+- 認証情報を除いた `unattend.template.xml` を配置する。応答ファイルは GUI の入力から実行直前に生成する。
 - Sysprep実行・再実行
 - エラーログの表示・自動解析
 - Appxパッケージの状態取得・削除
@@ -125,34 +124,41 @@ PowerShellはバックグラウンドで実行する。
 
 ### ③ Sysprep実行
 
-既存の運用で使用している、[Run-Sysprep.cmd](L:\Cloud\Project2\職場の通常業務以外\Windowsクローン作業資料\Programs_Setup\Run-Sysprep.cmd)、[unattend.xml](L:\Cloud\Project2\職場の通常業務以外\Windowsクローン作業資料\Programs_Setup\unattend.xml)を利用する。
+既存の運用ファイルは `L:\Cloud\Project2\職場の通常業務以外\Windowsクローン作業資料\Programs\_Setup` の `Run-Sysprep.cmd` と `unattend.xml` を参照する。
 
 [Sysprep を用いたイメージクローン 検証：レンタルPC版](https://app.notion.com/p/3aa711e17cdd80f19669da4429364262)
 
 1. Sysprep実行ボタン
 
-   `Run-Sysprep.cmd` の処理をC#に移植する。
+   `Run-Sysprep.cmd` の実行条件を引き継ぐ。実行確認画面で展開先のローカル管理者名とパスワードを入力し、成功後の自動シャットダウンと WinPE 版 True Image でのバックアップを案内する。
+
+   確認後、起動直前に Store 自動更新設定、Windows Update の更新処理・再起動要求、インターネット接続状態を再取得する。必須条件を満たさない場合はチェック結果を画面に反映し、起動を見送る。未適用更新の検索結果は前回の通知を維持する。
 
    ```csharp
-   sysprep.exe /generalize /oobe /shutdown /unattend:"<unattend.xmlの絶対パス>"
+   sysprep.exe /generalize /oobe /shutdown /unattend:"<生成した応答ファイルの絶対パス>"
    ```
+
+   必須チェックの通過後に、USB 上のテンプレートを読み、`oobeSystem` の `LocalAccount` の名前とパスワードを設定する。Administrators グループ、PC 名の自動生成、地域設定、OOBE などの展開設定はテンプレートから引き継ぐ。
+
+   応答ファイルは実行ファイルと同じドライブの `.sysprephelper/` に生成する。終了結果を取得できた場合は生成ファイルを削除し、削除に失敗した場合は手動削除先を表示する。起動時にも同じフォルダーのアプリ生成ファイルを掃除する。Windows Setup が Panther に保存したキャッシュは、以降の構成パスで使用される。
 
 2. Sysprep失敗時
 
    [Fix Sysprep Appx errors.ps1](https://github.com/guyrleech/Microsoft/blob/master/Fix%20Sysprep%20Appx%20errors.ps1?utm_source=chatgpt.com) のログ解析処理をC#に移植する。
-   - `setupact.log` から今回のエラーを抽出する。
+   - 起動直前の `setupact.log` と `setuperr.log` を基準に今回分を抽出する。
    - 正規表現で原因パッケージの完全名を取得する。
-   - 原因と対処内容をGUIに表示する。
+   - 原因と対処内容をGUIに表示する。アプリ側で保存するログには時刻、処理名、エラーコード、特定したパッケージ完全名を記録する。
 
 3. パッケージ削除ボタン
 
    担当者の確認後、C#からPowerShellを呼び出す。
 
    ```csharp
-   Remove-AppxPackage -Package $packageFullName -ErrorAction Stop
+   Remove-AppxPackage -Package $packageFullName -AllUsers -ErrorAction Stop
+   Remove-AppxProvisionedPackage -Online -PackageName $packageFullName -ErrorAction Stop
    ```
 
-   削除結果を確認する。削除不能・原因不明の場合はエラーを表示する。
+   各操作は、今回のログで特定し担当者が確認した完全名が、それぞれの一覧に存在する場合に行う。登録削除とプロビジョニング解除を個別に確認し、成功・失敗・対象なしを画面と履歴に表示する。
 
 ### ④ Sysprep再実行
 
@@ -180,7 +186,7 @@ Sysprep の再実行は、現在の必須チェックとバックアップ確認
 - Windows Update状態：WUA API
 - ネットワーク接続状態
 - Sysprep実行ログ：`Sysprep\Panther\setupact.log`、`setuperr.log`
-- Windows展開設定：`unattend.xml`
+- Windows展開設定：`unattend.template.xml` と GUI の入力
 - Appxパッケージ情報：修復時に必要に応じて取得
 
 ### 対応履歴
@@ -194,6 +200,7 @@ Sysprep の再実行は、現在の必須チェックとバックアップ確認
 - 発生日時
 
 対応履歴は保守・調査目的で保存し、パッケージの削除判定には使用しない。
+シャットダウンでアプリが終了結果を取得できない場合に備え、起動要求を先に記録し、処理中にも今回分の診断ログを保存する。
 
 具体的なデータモデルは実データの取得・検証後に確定する。
 
@@ -217,7 +224,7 @@ Sysprep の再実行は、現在の必須チェックとバックアップ確認
 ```
 SysprepHelper/
 ├─ SysprepHelper.exe
-├─ unattend.xml
+├─ unattend.template.xml
 ├─ history.json
 └─ logs/
 ```
@@ -226,7 +233,7 @@ SysprepHelper/
 - オフライン動作
 - ドライブレター非依存
 - 履歴・ログはUSB側に保存
-- `unattend.xml` はアプリ側で管理
+- 生成した応答ファイルは USB 側の `.sysprephelper/` で管理
 - 認証情報はログに出力しない
 
 参考コードを転用する場合はMITライセンスに従う。

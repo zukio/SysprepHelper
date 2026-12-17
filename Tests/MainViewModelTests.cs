@@ -248,9 +248,127 @@ public sealed class MainViewModelTests
         Assert.False(vm.RunCommand.CanExecute(null));
     }
 
+    [Fact]
+    public async Task MissingRepairTargetsAreReportedSeparatelyFromRemoval()
+    {
+        var workflow = new FakeWorkflow
+        {
+            Repair = () => Task.FromResult(new RepairResult(true, "全ユーザーの登録: 対象なし", TargetFound: false))
+        };
+        var vm = await CreateReadyViewModelAsync(workflow);
+        await vm.RunCommand.ExecuteAsync(null);
+        vm.ReviewRemovalCommand.Execute(null);
+        await vm.ConfirmRemovalCommand.ExecuteAsync(null);
+
+        Assert.Equal(WorkflowOutcome.PackageNotFound, vm.Outcome);
+        Assert.Null(vm.RemovalTarget);
+        Assert.True(vm.RunCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public async Task DecliningSysprepConfirmationLeavesTheWorkflowIdle()
+    {
+        var workflow = new FakeWorkflow();
+        var vm = new MainViewModel(workflow, workflow, NullLogger<MainViewModel>.Instance, () => null)
+        {
+            BackupConfirmed = true
+        };
+        await vm.RecheckCommand.ExecuteAsync(null);
+
+        await vm.RunCommand.ExecuteAsync(null);
+
+        Assert.Equal(0, workflow.RunCount);
+        Assert.Equal(0, workflow.RequiredReadinessCount);
+        Assert.Equal(WorkflowOperation.Idle, vm.Operation);
+        Assert.False(vm.HasResult);
+    }
+
+    [Fact]
+    public async Task ReconnectingAfterOpeningSettingsBlocksLaunchAndRefreshesTheChecklist()
+    {
+        var workflow = new FakeWorkflow();
+        var vm = await CreateReadyViewModelAsync(workflow);
+        await vm.OpenNetworkSettingsCommand.ExecuteAsync(null);
+        Assert.Equal(CheckState.Confirmed, vm.Readiness.Network.State);
+
+        workflow.Network = CheckState.NeedsAction;
+        Assert.True(vm.RunCommand.CanExecute(null));
+        await vm.RunCommand.ExecuteAsync(null);
+
+        Assert.Equal(1, workflow.RequiredReadinessCount);
+        Assert.Equal(2, workflow.ReadinessCount);
+        Assert.Equal(0, workflow.RunCount);
+        Assert.Equal(CheckState.NeedsAction, vm.Readiness.Network.State);
+        Assert.False(vm.RunCommand.CanExecute(null));
+        Assert.False(vm.HasResult);
+
+        workflow.Network = CheckState.Confirmed;
+        await vm.RecheckCommand.ExecuteAsync(null);
+        await vm.RunCommand.ExecuteAsync(null);
+        Assert.Equal(2, workflow.RequiredReadinessCount);
+        Assert.Equal(1, workflow.RunCount);
+    }
+
+    [Fact]
+    public async Task PreflightReadsUpdatedConditionsAfterConfirmationAndPreservesThePreviousResult()
+    {
+        var workflow = new FakeWorkflow();
+        var vm = new MainViewModel(workflow, workflow, NullLogger<MainViewModel>.Instance, () =>
+        {
+            if (workflow.RunCount > 0)
+            {
+                workflow.WindowsUpdate = WindowsUpdateService.Evaluate(false, true, null);
+            }
+
+            return TestCredentials.Create();
+        }) { BackupConfirmed = true };
+        await vm.RecheckCommand.ExecuteAsync(null);
+        await vm.RunCommand.ExecuteAsync(null);
+        var previous = vm.LastRun;
+
+        await vm.RunCommand.ExecuteAsync(null);
+
+        Assert.Equal(2, workflow.RequiredReadinessCount);
+        Assert.Equal(1, workflow.RunCount);
+        Assert.Equal(CheckState.NeedsAction, vm.Readiness.WindowsUpdate.State);
+        Assert.Same(previous, vm.LastRun);
+        Assert.Same(Sample, vm.RemovalTarget);
+        Assert.Equal(WorkflowOperation.Idle, vm.Operation);
+    }
+
+    [Fact]
+    public async Task SuccessfulPreflightPreservesThePreviousOptionalUpdateNotice()
+    {
+        var notice = WindowsUpdateService.Evaluate(false, false, 2);
+        var workflow = new FakeWorkflow { WindowsUpdate = notice };
+        var vm = await CreateReadyViewModelAsync(workflow);
+
+        await vm.RunCommand.ExecuteAsync(null);
+
+        Assert.Equal(1, workflow.RequiredReadinessCount);
+        Assert.Equal(1, workflow.ReadinessCount);
+        Assert.Equal(1, workflow.RunCount);
+        Assert.Same(notice, vm.Readiness.WindowsUpdate);
+    }
+
+    [Fact]
+    public async Task FailedPreflightMarksRequiredConditionsUnknownAndDoesNotLaunch()
+    {
+        var workflow = new FakeWorkflow { FailRequiredReadiness = true };
+        var vm = await CreateReadyViewModelAsync(workflow);
+
+        await vm.RunCommand.ExecuteAsync(null);
+
+        Assert.Equal(0, workflow.RunCount);
+        Assert.All(vm.CheckRows, row => Assert.Equal(CheckState.Unknown, row.Result.State));
+        Assert.Equal("Windows 11", vm.Readiness.SystemInfo);
+        Assert.False(vm.RunCommand.CanExecute(null));
+        Assert.Equal(WorkflowOperation.Idle, vm.Operation);
+    }
+
     private static async Task<MainViewModel> CreateReadyViewModelAsync(FakeWorkflow workflow)
     {
-        var vm = new MainViewModel(workflow, workflow, NullLogger<MainViewModel>.Instance) { BackupConfirmed = true };
+        var vm = new MainViewModel(workflow, workflow, NullLogger<MainViewModel>.Instance, TestCredentials.Create) { BackupConfirmed = true };
         await vm.RecheckCommand.ExecuteAsync(null);
         return vm;
     }
@@ -270,13 +388,15 @@ public sealed class MainViewModelTests
     private sealed class FakeWorkflow : ISysprepWorkflow, IReadinessService
     {
         public CheckState Store { get; set; } = CheckState.Confirmed;
-        public CheckResult WindowsUpdate { get; init; } = new(CheckState.Confirmed);
+        public CheckResult WindowsUpdate { get; set; } = new(CheckState.Confirmed);
+        public bool FailRequiredReadiness { get; init; }
         public CheckState Network { get; set; } = CheckState.Confirmed;
         public bool FailSettingsLaunch { get; init; }
         public Func<Task<SysprepResult>> Run { get; set; } = () => Task.FromResult(Failure(Sample));
         public Func<Task<RepairResult>> Repair { get; set; } = () => Task.FromResult(new RepairResult(true, "削除を確認しました。"));
         public int RunCount { get; private set; }
         public int ReadinessCount { get; private set; }
+        public int RequiredReadinessCount { get; private set; }
         public int NetworkSettingsLaunchCount { get; private set; }
         public List<AppxPackage> RemovedPackages { get; } = [];
 
@@ -284,6 +404,18 @@ public sealed class MainViewModelTests
         {
             ReadinessCount++;
             return Task.FromResult(new ReadinessSnapshot("Windows 11", new(Store), WindowsUpdate, new(Network)));
+        }
+
+        public Task<RequiredReadinessSnapshot> CheckRequiredReadinessAsync()
+        {
+            RequiredReadinessCount++;
+            if (FailRequiredReadiness)
+            {
+                return Task.FromException<RequiredReadinessSnapshot>(new InvalidOperationException());
+            }
+
+            var update = WindowsUpdate.AllowsExecution ? new CheckResult(CheckState.Confirmed) : WindowsUpdate;
+            return Task.FromResult(new RequiredReadinessSnapshot(new(Store), update, new(Network)));
         }
 
         public Task DisableStoreUpdatesAsync()
@@ -308,7 +440,7 @@ public sealed class MainViewModelTests
             return Task.CompletedTask;
         }
 
-        public Task<SysprepResult> RunSysprepAsync()
+        public Task<SysprepResult> RunSysprepAsync(LocalAccountCredentials credentials)
         {
             RunCount++;
             return Run();

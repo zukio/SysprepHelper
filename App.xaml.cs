@@ -4,6 +4,7 @@ using System.Windows;
 using System.Windows.Media.Imaging;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using SysprepHelper.Models;
 using SysprepHelper.Services;
 using SysprepHelper.ViewModels;
 using SysprepHelper.Views;
@@ -27,7 +28,13 @@ namespace SysprepHelper
                     services.AddSingleton<WindowsUpdateService>();
                     services.AddSingleton<NetworkConnectivityService>();
                     services.AddSingleton<IReadinessService, WindowsReadinessService>();
-                    services.AddSingleton<ISysprepWorkflow, DemoSysprepWorkflow>();
+                    services.AddSingleton(new SysprepPaths(AppContext.BaseDirectory, Environment.SystemDirectory));
+                    services.AddSingleton<IWindowsProcessRunner, WindowsProcessRunner>();
+                    services.AddSingleton<SysprepArtifactStore>();
+                    services.AddSingleton<UnattendFileService>();
+                    services.AddSingleton<AppxRepairService>();
+                    services.AddSingleton<ISysprepWorkflow, WindowsSysprepWorkflow>();
+                    services.AddSingleton<Func<LocalAccountCredentials?>>(_ => PromptForCredentials);
                     services.AddSingleton<MainViewModel>();
                     services.AddSingleton<MainView>();
                 })
@@ -53,13 +60,20 @@ namespace SysprepHelper
                     Content = mainView
                 };
                 MainWindow.Show();
-                _ = viewModel.RecheckCommand.ExecuteAsync(null);
+                var unattend = _host.Services.GetRequiredService<UnattendFileService>();
+                _ = viewModel.InitializeAsync(() => Task.Run(unattend.CleanupStaleFiles));
             }
             catch
             {
                 StopHost();
                 throw;
             }
+        }
+
+        private LocalAccountCredentials? PromptForCredentials()
+        {
+            var dialog = new SysprepConfirmationWindow { Owner = MainWindow };
+            return dialog.ShowDialog() == true ? dialog.Credentials : null;
         }
 
         protected override void OnExit(ExitEventArgs e)

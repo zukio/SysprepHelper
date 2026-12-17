@@ -15,15 +15,23 @@ internal sealed class WindowsReadinessService(
     public async Task<ReadinessSnapshot> CheckReadinessAsync()
     {
         var systemInfo = ReadAsync(system.GetDescription, "システム情報", "システム情報を取得できませんでした。");
+        var checks = await ReadChecksAsync(includePendingUpdates: true);
+        return new(await systemInfo, checks.Store, checks.WindowsUpdate, checks.Network);
+    }
+
+    public Task<RequiredReadinessSnapshot> CheckRequiredReadinessAsync() => ReadChecksAsync(includePendingUpdates: false);
+
+    private async Task<RequiredReadinessSnapshot> ReadChecksAsync(bool includePendingUpdates)
+    {
         var storeStatus = ReadAsync(store.GetStatus, "Store 自動更新",
             new CheckResult(CheckState.Unknown, "Store の自動更新ポリシーを読み取れませんでした。再チェックしてください。"));
-        var updateStatus = ReadAsync(updates.GetStatus, "Windows Update",
+        var updateStatus = ReadAsync(() => updates.GetStatus(includePendingUpdates), "Windows Update",
             new CheckResult(CheckState.Unknown, "Windows Update の状態を取得できませんでした。「更新設定」で確認し、再チェックしてください。"));
         var networkStatus = ReadAsync(network.GetStatus, "インターネット接続",
             new CheckResult(CheckState.Unknown, "Windows から接続状態を取得できませんでした。「接続設定」で状態を確認し、再チェックしてください。"));
 
-        await Task.WhenAll(systemInfo, storeStatus, updateStatus, networkStatus);
-        return new(await systemInfo, await storeStatus, await updateStatus, await networkStatus);
+        await Task.WhenAll(storeStatus, updateStatus, networkStatus);
+        return new(await storeStatus, await updateStatus, await networkStatus);
     }
 
     public Task DisableStoreUpdatesAsync() => Task.Run(store.Disable);

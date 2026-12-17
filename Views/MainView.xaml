@@ -10,13 +10,8 @@
 		</Grid.RowDefinitions>
 
 		<Border Style="{StaticResource PageHeader}">
-			<DockPanel>
-				<TextBlock DockPanel.Dock="Right"
-									 Text="Sysprep・修復はデモ"
-									 Style="{StaticResource BarStatusText}"/>
-				<TextBlock Text="{Binding Readiness.SystemInfo}"
-									 Style="{StaticResource SystemInfoText}"/>
-			</DockPanel>
+			<TextBlock Text="{Binding Readiness.SystemInfo}"
+								 Style="{StaticResource SystemInfoText}"/>
 		</Border>
 
 		<ScrollViewer Grid.Row="1"
@@ -117,7 +112,7 @@
 										IsVisibleChanged="OnPanelVisibilityChanged"
 										Visibility="{Binding IsConfirmingRemoval, Converter={StaticResource BooleanToVisibility}}">
 							<StackPanel>
-								<TextBlock Text="このパッケージを削除しますか？"
+								<TextBlock Text="この完全名に一致する Appx の全ユーザー登録とプロビジョニングを削除しますか？"
 													 Style="{StaticResource FieldLabel}"/>
 								<TextBox Text="{Binding RemovalTarget.FullName, Mode=OneWay}"
 												 Style="{StaticResource PackageFullName}"

@@ -20,6 +20,7 @@
     <InternalsVisibleTo Include="SysprepHelper.Tests" />
     <Resource Include="assets\icons\*.svg" />
     <Resource Include="assets\icons\favicon.ico" />
+    <None Update="unattend.template.xml" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

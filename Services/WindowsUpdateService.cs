@@ -10,10 +10,15 @@ internal sealed class WindowsUpdateService(ILogger<WindowsUpdateService> logger)
 {
     private const int SearchSucceeded = 2; // WUA OperationResultCode.orcSucceeded
 
-    public CheckResult GetStatus()
+    public CheckResult GetStatus(bool includePendingUpdates)
     {
         var busy = ReadFlag("Microsoft.Update.Installer", instance => (bool)instance.IsBusy);
         var rebootRequired = ReadFlag("Microsoft.Update.SystemInfo", instance => (bool)instance.RebootRequired);
+        if (!includePendingUpdates && busy is false && rebootRequired is false)
+        {
+            return new(CheckState.Confirmed);
+        }
+
         var pendingUpdates = busy is false && rebootRequired is false ? ReadPendingUpdateCount() : null;
         return Evaluate(busy, rebootRequired, pendingUpdates);
     }

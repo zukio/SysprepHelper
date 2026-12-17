@@ -6,6 +6,7 @@ namespace SysprepHelper.Services;
 internal interface IReadinessService
 {
     Task<ReadinessSnapshot> CheckReadinessAsync();
+    Task<RequiredReadinessSnapshot> CheckRequiredReadinessAsync();
     Task DisableStoreUpdatesAsync();
     Task ClearStoreUpdatePolicyAsync();
     Task OpenUpdateSettingsAsync();
