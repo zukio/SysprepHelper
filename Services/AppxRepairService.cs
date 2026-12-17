@@ -13,7 +13,7 @@ internal interface IAppxRepairService
 
 internal sealed class AppxRepairService(SysprepPaths paths, IWindowsProcessRunner processes) : IAppxRepairService
 {
-    public const string Method = "Remove-AppxPackage -AllUsers / Remove-AppxProvisionedPackage -Online（完全名一致）";
+    private const string Method = "Remove-AppxPackage -AllUsers / Remove-AppxProvisionedPackage -Online（完全名一致）";
 
     // The log-derived identity is passed as data. Never substitute a family name or a bundle parent.
     private const string Script = """
@@ -77,7 +77,8 @@ internal sealed class AppxRepairService(SysprepPaths paths, IWindowsProcessRunne
         var provisioned = ReadOutcome(result.Output, "PROVISIONED:", "解除済み");
         return new(result.ExitCode == 0 && registered.Verified && provisioned.Verified,
             $"全ユーザーの登録: {registered.Message}{Environment.NewLine}プロビジョニング: {provisioned.Message}",
-            TargetFound: registered.Status != "NOT_FOUND" || provisioned.Status != "NOT_FOUND");
+            TargetFound: registered.Status != "NOT_FOUND" || provisioned.Status != "NOT_FOUND",
+            RepairMethod: Method);
     }
 
     private static (string Status, bool Verified, string Message) ReadOutcome(string output, string prefix, string completed)

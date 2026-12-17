@@ -249,6 +249,30 @@ public sealed class SysprepWorkflowTests : IDisposable
         Assert.Empty(Directory.GetFiles(_paths.GeneratedAnswersDirectory, "*.xml"));
     }
 
+    [Fact]
+    public async Task HistoryUsesRepairMethodReturnedByTheSelectedService()
+    {
+        CopyTemplate();
+        using var credentials = TestCredentials.Create();
+        const string repairMethod = "replacement repair method";
+        var runner = new StubRunner(_ =>
+        {
+            File.WriteAllText(Path.Combine(_paths.PantherDirectory, SysprepLogReader.ActivityFile),
+                PackageLine(DateTime.Now.AddSeconds(1), Photos));
+            return Task.FromResult(new WindowsProcessResult(1, ""));
+        });
+        var workflow = new WindowsSysprepWorkflow(
+            _paths, runner, new StubRepairService(repairMethod), new SysprepArtifactStore(_paths),
+            new UnattendFileService(_paths), NullLogger<WindowsSysprepWorkflow>.Instance);
+
+        var failed = await workflow.RunSysprepAsync(credentials);
+        Assert.Equal(Photos, failed.Package?.FullName);
+        Assert.True((await workflow.RemovePackageAsync(failed.Package!)).RemovalVerified);
+
+        using var history = JsonDocument.Parse(File.ReadAllText(Path.Combine(_temporary.FullName, "history.json")));
+        Assert.Equal(repairMethod, history.RootElement.EnumerateArray().Last().GetProperty("RepairMethod").GetString());
+    }
+
     [Theory]
     [InlineData("remove", "remove", true, true, "削除済み", "解除済み")]
     [InlineData("remove", "remain", false, true, "削除済み", "対象が残っています")]
@@ -298,6 +322,8 @@ public sealed class SysprepWorkflowTests : IDisposable
 
         Assert.Equal(verified, result.RemovalVerified);
         Assert.Equal(targetFound, result.TargetFound);
+        Assert.Equal("Remove-AppxPackage -AllUsers / Remove-AppxProvisionedPackage -Online（完全名一致）",
+            result.RepairMethod);
         Assert.Contains($"全ユーザーの登録: {registeredReport}", result.Message);
         Assert.Contains($"プロビジョニング: {provisionedReport}", result.Message);
     }
@@ -332,5 +358,11 @@ public sealed class SysprepWorkflowTests : IDisposable
             Requests.Add(startInfo);
             return run(startInfo);
         }
+    }
+
+    private sealed class StubRepairService(string repairMethod) : IAppxRepairService
+    {
+        public Task<RepairResult> RemoveAsync(AppxPackage package) =>
+            Task.FromResult(new RepairResult(true, "削除を確認しました。", RepairMethod: repairMethod));
     }
 }

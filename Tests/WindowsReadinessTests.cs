@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Win32;
 using SysprepHelper.Models;
 using SysprepHelper.Services;
@@ -7,6 +8,22 @@ namespace SysprepHelper.Tests;
 
 public sealed class WindowsReadinessTests
 {
+    [Fact]
+    public async Task UpdateFailureDoesNotAffectOtherReadinessChecks()
+    {
+        var components = new FailingUpdateReadinessComponents();
+        var service = new WindowsReadinessService(
+            components, components, components, components, NullLogger<WindowsReadinessService>.Instance);
+
+        var result = await service.CheckReadinessAsync();
+
+        Assert.Equal("Test Windows", result.SystemInfo);
+        Assert.Equal(CheckState.Confirmed, result.Store.State);
+        Assert.Equal(CheckState.Unknown, result.WindowsUpdate.State);
+        Assert.Contains("Windows Update", result.WindowsUpdate.Detail);
+        Assert.Equal(CheckState.Confirmed, result.Network.State);
+    }
+
     [Theory]
     [InlineData(null, false)]
     [InlineData(4, false)]
@@ -85,5 +102,27 @@ public sealed class WindowsReadinessTests
     {
         var description = WindowsSystemInfoService.FormatDescription("Windows 10 Pro", "25H2", 26200, 1234);
         Assert.Equal("Windows 11 Pro 25H2（ビルド 26200.1234）", description);
+    }
+
+    private sealed class FailingUpdateReadinessComponents :
+        IWindowsSystemInfoService, IStoreAutoUpdateService, IWindowsUpdateService, INetworkConnectivityService
+    {
+        public string GetDescription() => "Test Windows";
+
+        public CheckResult GetStatus() => new(CheckState.Confirmed);
+
+        public CheckResult GetStatus(bool includePendingUpdates) => throw new InvalidOperationException();
+
+        public void Disable()
+        {
+        }
+
+        public void Clear()
+        {
+        }
+
+        public void OpenSettings()
+        {
+        }
     }
 }
