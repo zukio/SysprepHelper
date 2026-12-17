@@ -4,6 +4,7 @@
     <OutputType>WinExe</OutputType>
     <AssemblyName>SysprepHelper</AssemblyName>
     <ApplicationIcon>assets\icons\favicon.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
     <TargetFramework>net10.0-windows</TargetFramework>
     <Nullable>enable</Nullable>
     <UseWPF>true</UseWPF>

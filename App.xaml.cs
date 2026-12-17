@@ -22,6 +22,11 @@ namespace SysprepHelper
             _host = Host.CreateDefaultBuilder()
                 .ConfigureServices((context, services) =>
                 {
+                    services.AddSingleton<WindowsSystemInfoService>();
+                    services.AddSingleton<StoreAutoUpdateService>();
+                    services.AddSingleton<WindowsUpdateService>();
+                    services.AddSingleton<NetworkConnectivityService>();
+                    services.AddSingleton<IReadinessService, WindowsReadinessService>();
                     services.AddSingleton<ISysprepWorkflow, DemoSysprepWorkflow>();
                     services.AddSingleton<MainViewModel>();
                     services.AddSingleton<MainView>();

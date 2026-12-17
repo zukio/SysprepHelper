@@ -10,6 +10,8 @@ namespace SysprepHelper.Views;
 [MarkupExtensionReturnType(typeof(Geometry))]
 public sealed class SvgPathExtension(string source) : MarkupExtension
 {
+    public bool PreserveViewBox { get; set; }
+
     public override object ProvideValue(IServiceProvider serviceProvider)
     {
         var assembly = typeof(SvgPathExtension).Assembly.GetName().Name;
@@ -18,10 +20,26 @@ public sealed class SvgPathExtension(string source) : MarkupExtension
             ?? throw new InvalidOperationException($"Missing SVG resource: {source}");
         using var stream = resource.Stream;
         XNamespace svg = "http://www.w3.org/2000/svg";
-        var path = XDocument.Load(stream).Root?.Element(svg + "path");
-        var data = (string?)path?.Attribute("d")
+        var root = XDocument.Load(stream).Root;
+        var data = (string?)root?.Element(svg + "path")?.Attribute("d")
             ?? throw new InvalidOperationException($"Missing SVG path: {source}");
         var geometry = Geometry.Parse(data);
+        if (PreserveViewBox)
+        {
+            var viewBox = (string?)root?.Attribute("viewBox")
+                ?? throw new InvalidOperationException($"Missing SVG viewBox: {source}");
+            var viewport = Rect.Parse(viewBox);
+            // A line has no fill, but gives Path.Stretch the bounds of the SVG canvas.
+            geometry = new GeometryGroup
+            {
+                Children =
+                {
+                    new LineGeometry(viewport.TopLeft, viewport.BottomRight),
+                    geometry
+                }
+            };
+        }
+
         geometry.Freeze();
         return geometry;
     }

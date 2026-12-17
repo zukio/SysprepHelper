@@ -1,0 +1,49 @@
+using System;
+using System.Threading.Tasks;
+using Microsoft.Extensions.Logging;
+using SysprepHelper.Models;
+
+namespace SysprepHelper.Services;
+
+internal sealed class WindowsReadinessService(
+    WindowsSystemInfoService system,
+    StoreAutoUpdateService store,
+    WindowsUpdateService updates,
+    NetworkConnectivityService network,
+    ILogger<WindowsReadinessService> logger) : IReadinessService
+{
+    public async Task<ReadinessSnapshot> CheckReadinessAsync()
+    {
+        var systemInfo = ReadAsync(system.GetDescription, "システム情報", "システム情報を取得できませんでした。");
+        var storeStatus = ReadAsync(store.GetStatus, "Store 自動更新",
+            new CheckResult(CheckState.Unknown, "Store の自動更新ポリシーを読み取れませんでした。再チェックしてください。"));
+        var updateStatus = ReadAsync(updates.GetStatus, "Windows Update",
+            new CheckResult(CheckState.Unknown, "Windows Update の状態を取得できませんでした。「更新設定」で確認し、再チェックしてください。"));
+        var networkStatus = ReadAsync(network.GetStatus, "インターネット接続",
+            new CheckResult(CheckState.Unknown, "Windows から接続状態を取得できませんでした。「接続設定」で状態を確認し、再チェックしてください。"));
+
+        await Task.WhenAll(systemInfo, storeStatus, updateStatus, networkStatus);
+        return new(await systemInfo, await storeStatus, await updateStatus, await networkStatus);
+    }
+
+    public Task DisableStoreUpdatesAsync() => Task.Run(store.Disable);
+
+    public Task ClearStoreUpdatePolicyAsync() => Task.Run(store.Clear);
+
+    public Task OpenUpdateSettingsAsync() => Task.Run(updates.OpenSettings);
+
+    public Task OpenNetworkSettingsAsync() => Task.Run(network.OpenSettings);
+
+    private Task<T> ReadAsync<T>(Func<T> read, string checkName, T fallback) => Task.Run(() =>
+    {
+        try
+        {
+            return read();
+        }
+        catch (Exception error)
+        {
+            logger.LogWarning(error, "Could not read {CheckName}.", checkName);
+            return fallback;
+        }
+    });
+}

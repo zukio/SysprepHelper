@@ -3,19 +3,25 @@ using System.Collections.Generic;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Microsoft.Extensions.Logging;
 using SysprepHelper.Models;
 using SysprepHelper.Services;
 
 namespace SysprepHelper.ViewModels;
 
-internal partial class MainViewModel(ISysprepWorkflow workflow) : ViewModelBase
+internal partial class MainViewModel(
+    IReadinessService readinessService, ISysprepWorkflow workflow, ILogger<MainViewModel> logger) : ViewModelBase
 {
     private readonly HashSet<string> _repairedPackages = new(StringComparer.OrdinalIgnoreCase);
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CheckRows), nameof(StatusMessage))]
-    [NotifyCanExecuteChangedFor(nameof(RunCommand), nameof(DisableStoreUpdatesCommand))]
+    [NotifyCanExecuteChangedFor(nameof(RunCommand), nameof(DisableStoreUpdatesCommand), nameof(ClearStoreUpdatePolicyCommand))]
     private ReadinessSnapshot _readiness = Unavailable("チェック結果を取得しています。", "システム情報を取得しています。");
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(StatusMessage))]
+    private string? _readinessActionError;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(StatusMessage))]
@@ -25,7 +31,8 @@ internal partial class MainViewModel(ISysprepWorkflow workflow) : ViewModelBase
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanEditReadiness), nameof(HasResult), nameof(ResultTitle), nameof(StatusMessage))]
     [NotifyCanExecuteChangedFor(nameof(RecheckCommand), nameof(RunCommand), nameof(DisableStoreUpdatesCommand),
-        nameof(OpenUpdateSettingsCommand), nameof(ReviewRemovalCommand), nameof(ConfirmRemovalCommand))]
+        nameof(ClearStoreUpdatePolicyCommand), nameof(OpenUpdateSettingsCommand), nameof(OpenNetworkSettingsCommand),
+        nameof(ReviewRemovalCommand), nameof(ConfirmRemovalCommand))]
     private WorkflowOperation _operation;
 
     [ObservableProperty]
@@ -54,11 +61,25 @@ internal partial class MainViewModel(ISysprepWorkflow workflow) : ViewModelBase
 
     public IReadOnlyList<CheckRow> CheckRows =>
     [
-        new("Store アプリの自動更新を無効化する", Readiness.Store,
-            Readiness.Store.State == CheckState.NeedsAction ? "無効化" : null, DisableStoreUpdatesCommand),
+        StoreCheckRow,
         new("Windows Update を完了する", Readiness.WindowsUpdate, "更新設定", OpenUpdateSettingsCommand),
-        new("インターネットから切断する", Readiness.Network)
+        new("インターネットから切断する", Readiness.Network, "接続設定", OpenNetworkSettingsCommand)
     ];
+
+    private CheckRow StoreCheckRow
+    {
+        get
+        {
+            const string title = "Store アプリの自動更新を無効化する";
+            var store = Readiness.Store;
+            return store.State switch
+            {
+                CheckState.NeedsAction => new(title, store, "無効化", DisableStoreUpdatesCommand),
+                CheckState.Confirmed => new(title, store, "設定解除", ClearStoreUpdatePolicyCommand),
+                _ => new(title, store)
+            };
+        }
+    }
 
     public bool HasResult => Outcome != WorkflowOutcome.None
         || Operation is WorkflowOperation.RunningSysprep or WorkflowOperation.RemovingPackage;
@@ -85,6 +106,7 @@ internal partial class MainViewModel(ISysprepWorkflow workflow) : ViewModelBase
         WorkflowOperation.RunningSysprep => "Sysprep の実行結果を待っています。",
         WorkflowOperation.RemovingPackage => "対象パッケージの削除結果を確認しています。",
         WorkflowOperation.CheckingReadiness => "事前チェックを実行しています。",
+        _ when ReadinessActionError is { } error => error,
         _ when !ChecksConfirmed => "事前チェックの結果を確認してください。",
         _ when !BackupConfirmed => "バックアップイメージの保存を確認してください。",
         _ when IsConfirmingRemoval => "削除する場合は、対象パッケージの完全名を確認してください。",
@@ -94,12 +116,13 @@ internal partial class MainViewModel(ISysprepWorkflow workflow) : ViewModelBase
 
     private bool ChecksConfirmed =>
         Readiness.Store.State == CheckState.Confirmed
-        && Readiness.WindowsUpdate.State == CheckState.Confirmed
+        && Readiness.WindowsUpdate.AllowsExecution
         && Readiness.Network.State == CheckState.Confirmed;
 
     private bool CanRun() => CanEditReadiness && ChecksConfirmed && BackupConfirmed;
 
     private bool CanDisableStoreUpdates() => CanEditReadiness && Readiness.Store.State == CheckState.NeedsAction;
+    private bool CanClearStoreUpdatePolicy() => CanEditReadiness && Readiness.Store.State == CheckState.Confirmed;
     private bool CanChangeReadiness() => CanEditReadiness;
     private bool CanStartRemovalReview() => CanEditReadiness && CanReviewRemoval;
     private bool CanCancelRemoval() => IsConfirmingRemoval;
@@ -109,10 +132,41 @@ internal partial class MainViewModel(ISysprepWorkflow workflow) : ViewModelBase
     private Task RecheckAsync() => RefreshReadinessAsync();
 
     [RelayCommand(CanExecute = nameof(CanDisableStoreUpdates))]
-    private Task DisableStoreUpdatesAsync() => RefreshReadinessAsync(workflow.DisableStoreUpdatesAsync);
+    private Task DisableStoreUpdatesAsync() => CanDisableStoreUpdates()
+        ? RefreshReadinessAsync(() => RunReadinessActionAsync(
+            readinessService.DisableStoreUpdatesAsync,
+            "Store の自動更新ポリシーを変更できませんでした。管理者権限とポリシーを確認してください。"))
+        : Task.CompletedTask;
+
+    [RelayCommand(CanExecute = nameof(CanClearStoreUpdatePolicy))]
+    private Task ClearStoreUpdatePolicyAsync() => CanClearStoreUpdatePolicy()
+        ? RefreshReadinessAsync(() => RunReadinessActionAsync(
+            readinessService.ClearStoreUpdatePolicyAsync,
+            "Store の自動更新設定を解除できませんでした。管理者権限とポリシーを確認してください。"))
+        : Task.CompletedTask;
 
     [RelayCommand(CanExecute = nameof(CanChangeReadiness))]
-    private Task OpenUpdateSettingsAsync() => RefreshReadinessAsync(workflow.OpenUpdateSettingsAsync);
+    private Task OpenUpdateSettingsAsync() => RefreshReadinessAsync(() => RunReadinessActionAsync(
+        readinessService.OpenUpdateSettingsAsync,
+        "更新設定を開けませんでした。Windows の設定から「Windows Update」を開いてください。"));
+
+    [RelayCommand(CanExecute = nameof(CanChangeReadiness))]
+    private Task OpenNetworkSettingsAsync() => RefreshReadinessAsync(() => RunReadinessActionAsync(
+        readinessService.OpenNetworkSettingsAsync,
+        "接続設定を開けませんでした。Windows の設定から「ネットワークとインターネット」を開いてください。"));
+
+    private async Task RunReadinessActionAsync(Func<Task> action, string errorMessage)
+    {
+        try
+        {
+            await action();
+        }
+        catch (Exception error)
+        {
+            logger.LogWarning(error, "{ActionError}", errorMessage);
+            ReadinessActionError = errorMessage;
+        }
+    }
 
     private async Task RefreshReadinessAsync(Func<Task>? beforeCheck = null)
     {
@@ -122,6 +176,7 @@ internal partial class MainViewModel(ISysprepWorkflow workflow) : ViewModelBase
         }
 
         Operation = WorkflowOperation.CheckingReadiness;
+        ReadinessActionError = null;
         try
         {
             if (beforeCheck is not null)
@@ -129,10 +184,11 @@ internal partial class MainViewModel(ISysprepWorkflow workflow) : ViewModelBase
                 await beforeCheck();
             }
 
-            Readiness = await workflow.CheckReadinessAsync();
+            Readiness = await readinessService.CheckReadinessAsync();
         }
-        catch (Exception)
+        catch (Exception error)
         {
+            logger.LogWarning(error, "Could not refresh the readiness snapshot.");
             Readiness = Unavailable("状態を確認できませんでした。「再チェック」を選択してください。", "システム情報を取得できませんでした。");
         }
         finally

@@ -4,10 +4,15 @@ internal enum CheckState
 {
     Unknown,
     NeedsAction,
-    Confirmed
+    Confirmed,
+    Notice
 }
 
-internal sealed record CheckResult(CheckState State, string Detail = "");
+internal sealed record CheckResult(CheckState State, string Detail = "", bool IsAdvisory = false)
+{
+    public bool AllowsExecution => State is CheckState.Confirmed or CheckState.Notice
+        || (State == CheckState.Unknown && IsAdvisory);
+}
 
 internal sealed record ReadinessSnapshot(
     string SystemInfo, CheckResult Store, CheckResult WindowsUpdate, CheckResult Network);

@@ -170,8 +170,8 @@
         <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
     <Style x:Key="SystemInfoText" TargetType="{x:Type TextBlock}" BasedOn="{StaticResource WrappingText}">
-        <Setter Property="FontSize" Value="{StaticResource EmphasisFontSize}" />
-        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="FontSize" Value="{StaticResource BodyFontSize}" />
+        <Setter Property="FontWeight" Value="Medium" />
         <Setter Property="VerticalAlignment" Value="Center" />
         <Setter Property="Margin" Value="{StaticResource TextInsetRight}" />
     </Style>
@@ -219,18 +219,23 @@
         <Setter Property="VerticalAlignment" Value="Top" />
         <Setter Property="Stretch" Value="Uniform" />
         <Setter Property="Fill" Value="{StaticResource SecondaryTextBrush}" />
-        <Setter Property="Data" Value="{views:SvgPath assets/icons/unknown.svg}" />
+        <Setter Property="Data" Value="{views:SvgPath assets/icons/unknown.svg, PreserveViewBox=True}" />
         <Setter Property="AutomationProperties.Name" Value="確認不能" />
         <Style.Triggers>
             <DataTrigger Binding="{Binding Result.State}" Value="{x:Static models:CheckState.Confirmed}">
-                <Setter Property="Data" Value="{views:SvgPath assets/icons/ok.svg}" />
+                <Setter Property="Data" Value="{views:SvgPath assets/icons/ok.svg, PreserveViewBox=True}" />
                 <Setter Property="Fill" Value="{StaticResource ConfirmedBrush}" />
                 <Setter Property="AutomationProperties.Name" Value="確認済み" />
             </DataTrigger>
             <DataTrigger Binding="{Binding Result.State}" Value="{x:Static models:CheckState.NeedsAction}">
-                <Setter Property="Data" Value="{views:SvgPath assets/icons/break.svg}" />
+                <Setter Property="Data" Value="{views:SvgPath assets/icons/break.svg, PreserveViewBox=True}" />
                 <Setter Property="Fill" Value="{StaticResource WarningBrush}" />
                 <Setter Property="AutomationProperties.Name" Value="要対応" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding Result.State}" Value="{x:Static models:CheckState.Notice}">
+                <Setter Property="Data" Value="{views:SvgPath assets/icons/info.svg, PreserveViewBox=True}" />
+                <Setter Property="Fill" Value="{StaticResource PrimaryBrush}" />
+                <Setter Property="AutomationProperties.Name" Value="通知" />
             </DataTrigger>
         </Style.Triggers>
     </Style>
@@ -251,7 +256,7 @@
         <Setter Property="Data" Value="{views:SvgPath assets/icons/refresh.svg}" />
         <Style.Triggers>
             <DataTrigger Binding="{Binding Outcome}" Value="{x:Static models:WorkflowOutcome.SysprepFailed}">
-                <Setter Property="Data" Value="{views:SvgPath assets/icons/break.svg}" />
+                <Setter Property="Data" Value="{views:SvgPath assets/icons/break.svg, PreserveViewBox=True}" />
                 <Setter Property="Fill" Value="{StaticResource WarningBrush}" />
             </DataTrigger>
             <MultiDataTrigger>
@@ -267,11 +272,11 @@
                 <Setter Property="Fill" Value="{StaticResource ErrorBrush}" />
             </DataTrigger>
             <DataTrigger Binding="{Binding Outcome}" Value="{x:Static models:WorkflowOutcome.PackageRemoved}">
-                <Setter Property="Data" Value="{views:SvgPath assets/icons/ok.svg}" />
+                <Setter Property="Data" Value="{views:SvgPath assets/icons/ok.svg, PreserveViewBox=True}" />
                 <Setter Property="Fill" Value="{StaticResource ConfirmedBrush}" />
             </DataTrigger>
             <DataTrigger Binding="{Binding Outcome}" Value="{x:Static models:WorkflowOutcome.SysprepSucceeded}">
-                <Setter Property="Data" Value="{views:SvgPath assets/icons/ok.svg}" />
+                <Setter Property="Data" Value="{views:SvgPath assets/icons/ok.svg, PreserveViewBox=True}" />
                 <Setter Property="Fill" Value="{StaticResource ConfirmedBrush}" />
             </DataTrigger>
         </Style.Triggers>
