@@ -1,4 +1,5 @@
 using System;
+using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using SysprepHelper.Models;
@@ -15,7 +16,7 @@ internal sealed class WindowsReadinessService(
     IRecycleBinService recycleBin,
     ILogger<WindowsReadinessService> logger) : IReadinessService
 {
-    public async Task<ReadinessSnapshot> CheckReadinessAsync(CheckResult? previousEfs = null)
+    public async Task<ReadinessSnapshot> CheckReadinessAsync(CheckResult previousEfs)
     {
         var systemInfo = ReadAsync(system.GetDescription, "システム情報", "システム情報を取得できませんでした。");
         var recycleBinStatus = CheckRecycleBinAsync();
@@ -23,12 +24,8 @@ internal sealed class WindowsReadinessService(
         return new(await systemInfo, checks.Store, checks.WindowsUpdate, checks.Network, checks.BitLocker, checks.Efs, await recycleBinStatus);
     }
 
-    public async Task<RequiredReadinessSnapshot> CheckRequiredReadinessAsync(CheckResult? previousEfs = null)
-    {
-        // EFS can take much longer than the other checks. Refresh the other conditions after it finishes.
-        var efsStatus = previousEfs ?? await CheckEfsAsync();
-        return await ReadChecksAsync(includePendingUpdates: false, efsStatus);
-    }
+    public Task<RequiredReadinessSnapshot> CheckRequiredReadinessAsync(CheckResult previousEfs) =>
+        ReadChecksAsync(includePendingUpdates: false, previousEfs);
 
     public Task<CheckResult> CheckBitLockerAsync() => ReadAsync(bitLocker.GetStatusAsync, "BitLocker・デバイスの暗号化",
         new CheckResult(CheckState.Unknown, "BitLocker の状態を取得できませんでした。Windows の暗号化設定を確認し、再チェックしてください。"));
@@ -40,10 +37,10 @@ internal sealed class WindowsReadinessService(
 
     public Task EmptyRecycleBinAsync() => Task.Run(recycleBin.Empty);
 
-    public Task<CheckResult> CheckEfsAsync() => ReadAsync(efs.GetStatusAsync, "EFS 暗号化ファイル",
-        new CheckResult(CheckState.Unknown, "EFS 暗号化ファイルの状態を取得できませんでした。再チェックしてください。"));
+    public Task<CheckResult> CheckEfsAsync(CancellationToken cancellationToken = default) => ReadAsync(() => efs.GetStatusAsync(cancellationToken), "EFS 暗号化ファイル",
+        new CheckResult(CheckState.Unknown, "EFS 暗号化ファイルの状態を取得できませんでした。再検索してください。"));
 
-    private async Task<RequiredReadinessSnapshot> ReadChecksAsync(bool includePendingUpdates, CheckResult? previousEfs)
+    private async Task<RequiredReadinessSnapshot> ReadChecksAsync(bool includePendingUpdates, CheckResult previousEfs)
     {
         var storeStatus = ReadAsync(store.GetStatus, "Store 自動更新",
             new CheckResult(CheckState.Unknown, "Store の自動更新ポリシーを読み取れませんでした。再チェックしてください。"));
@@ -52,10 +49,8 @@ internal sealed class WindowsReadinessService(
         var networkStatus = ReadAsync(network.GetStatus, "インターネット接続",
             new CheckResult(CheckState.Unknown, "Windows から接続状態を取得できませんでした。「接続設定」で状態を確認し、再チェックしてください。"));
         var bitLockerStatus = CheckBitLockerAsync();
-        var efsStatus = previousEfs is null ? CheckEfsAsync() : Task.FromResult(previousEfs);
-
-        await Task.WhenAll(storeStatus, updateStatus, networkStatus, bitLockerStatus, efsStatus);
-        return new(await storeStatus, await updateStatus, await networkStatus, await bitLockerStatus, await efsStatus);
+        await Task.WhenAll(storeStatus, updateStatus, networkStatus, bitLockerStatus);
+        return new(await storeStatus, await updateStatus, await networkStatus, await bitLockerStatus, previousEfs);
     }
 
     public Task DisableStoreUpdatesAsync() => Task.Run(store.Disable);
@@ -73,7 +68,7 @@ internal sealed class WindowsReadinessService(
     {
         try
         {
-            return await read();
+            return await read().ConfigureAwait(false);
         }
         catch (Exception error)
         {

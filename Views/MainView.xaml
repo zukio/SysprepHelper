@@ -21,32 +21,33 @@
 				<TextBlock Text="Sysprep Checklist"
 									 Style="{StaticResource PageTitle}"/>
 
-				<Border Style="{StaticResource Checklist}"
-						BorderThickness="0,0,0,1">
+				<Border Style="{StaticResource Checklist}">
 					<ItemsControl ItemsSource="{Binding CheckRows}">
 						<ItemsControl.ItemTemplate>
 							<DataTemplate>
-								<Grid Style="{StaticResource CheckRow}">
-									<Grid.ColumnDefinitions>
-										<ColumnDefinition Width="{StaticResource CheckIconColumnWidth}"/>
-										<ColumnDefinition Width="*"/>
-										<ColumnDefinition Width="Auto"/>
-									</Grid.ColumnDefinitions>
-									<Path Style="{StaticResource CheckIcon}"/>
-									<StackPanel Grid.Column="1"
+								<Border Style="{StaticResource CheckRowDivider}">
+									<Grid Style="{StaticResource CheckRow}">
+										<Grid.ColumnDefinitions>
+											<ColumnDefinition Width="{StaticResource CheckIconColumnWidth}"/>
+											<ColumnDefinition Width="*"/>
+											<ColumnDefinition Width="Auto"/>
+										</Grid.ColumnDefinitions>
+										<Path Style="{StaticResource CheckIcon}"/>
+										<StackPanel Grid.Column="1"
 															Style="{StaticResource CheckTextGroup}">
-										<TextBlock Text="{Binding Title}"
-															 Style="{StaticResource CheckTitle}"/>
-										<TextBlock Text="{Binding Result.Detail}"
-															 Style="{StaticResource CheckDetail}"/>
-										<ProgressBar Value="{Binding Result.Progress, TargetNullValue=0, Mode=OneWay}"
+											<TextBlock Text="{Binding Title}"
+														 Style="{StaticResource CheckTitle}"/>
+											<TextBlock Text="{Binding Result.Detail}"
+														 Style="{StaticResource CheckDetail}"/>
+											<ProgressBar Value="{Binding Result.Progress, TargetNullValue=0, Mode=OneWay}"
 															 Style="{StaticResource CheckProgress}"/>
-									</StackPanel>
-									<Button Grid.Column="2"
+										</StackPanel>
+										<Button Grid.Column="2"
 													Content="{Binding ActionLabel}"
 													Command="{Binding Action}"
 													Style="{StaticResource CheckActionButton}"/>
-								</Grid>
+									</Grid>
+								</Border>
 							</DataTemplate>
 						</ItemsControl.ItemTemplate>
 					</ItemsControl>

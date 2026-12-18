@@ -158,6 +158,6 @@ public sealed class WindowsPasswordPolicyTests
 
     private sealed class StubRunner(Func<ProcessStartInfo, WindowsProcessResult> run) : IWindowsProcessRunner
     {
-        public Task<WindowsProcessResult> RunAsync(ProcessStartInfo startInfo) => Task.FromResult(run(startInfo));
+        public Task<WindowsProcessResult> RunAsync(ProcessStartInfo startInfo, CancellationToken cancellationToken = default) => Task.FromResult(run(startInfo));
     }
 }

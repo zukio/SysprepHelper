@@ -177,9 +177,11 @@
     </Style>
 
     <Style x:Key="Checklist" TargetType="{x:Type Border}">
-        <Setter Property="BorderBrush" Value="{StaticResource BorderBrush}" />
-        <Setter Property="BorderThickness" Value="0,1" />
         <Setter Property="Padding" Value="0,6" />
+    </Style>
+    <Style x:Key="CheckRowDivider" TargetType="{x:Type Border}">
+        <Setter Property="BorderBrush" Value="{StaticResource BorderBrush}" />
+        <Setter Property="BorderThickness" Value="0,0,0,1" />
     </Style>
     <Style x:Key="CheckRow" TargetType="{x:Type Grid}">
         <Setter Property="Margin" Value="3,5" />
@@ -247,6 +249,9 @@
                 <Setter Property="Data" Value="{views:SvgPath assets/icons/info.svg, PreserveViewBox=True}" />
                 <Setter Property="Fill" Value="{StaticResource PrimaryBrush}" />
                 <Setter Property="AutomationProperties.Name" Value="通知" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding Result.State}" Value="{x:Static models:CheckState.NotChecked}">
+                <Setter Property="AutomationProperties.Name" Value="未検索" />
             </DataTrigger>
         </Style.Triggers>
     </Style>

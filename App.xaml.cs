@@ -108,6 +108,7 @@ namespace SysprepHelper
             {
                 if (_hostStarted)
                 {
+                    host.Services.GetRequiredService<MainViewModel>().StopEfsSearch();
                     // Avoid capturing the WPF synchronization context while stopping.
                     Task.Run(() => host.StopAsync()).GetAwaiter().GetResult();
                 }

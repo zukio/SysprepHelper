@@ -5,7 +5,8 @@ internal enum CheckState
     Unknown,
     NeedsAction,
     Confirmed,
-    Notice
+    Notice,
+    NotChecked
 }
 
 internal sealed record CheckResult(CheckState State, string Detail = "", int? Progress = null, string? OptionalNotice = null)

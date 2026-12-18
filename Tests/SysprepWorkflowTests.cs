@@ -457,7 +457,7 @@ public sealed class SysprepWorkflowTests : IDisposable
     {
         public List<ProcessStartInfo> Requests { get; } = [];
 
-        public Task<WindowsProcessResult> RunAsync(ProcessStartInfo startInfo)
+        public Task<WindowsProcessResult> RunAsync(ProcessStartInfo startInfo, CancellationToken cancellationToken = default)
         {
             Requests.Add(startInfo);
             return run(startInfo);

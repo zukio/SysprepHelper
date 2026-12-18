@@ -16,7 +16,7 @@ public sealed class WindowsReadinessTests
         var service = new WindowsReadinessService(
             components, components, components, components, components, components, components, NullLogger<WindowsReadinessService>.Instance);
 
-        var result = await service.CheckReadinessAsync();
+        var result = await service.CheckReadinessAsync(new(CheckState.NotChecked));
 
         Assert.Equal("Test Windows", result.SystemInfo);
         Assert.Equal(CheckState.Confirmed, result.Store.State);
@@ -34,14 +34,14 @@ public sealed class WindowsReadinessTests
         var service = new WindowsReadinessService(components, components, components, components, components, components, components,
             NullLogger<WindowsReadinessService>.Instance);
 
-        var result = await service.CheckReadinessAsync();
+        var result = await service.CheckReadinessAsync(new(CheckState.NotChecked));
         Assert.Equal(CheckState.Unknown, result.RecycleBin.State);
         Assert.Contains("ゴミ箱", result.RecycleBin.Detail);
         Assert.Equal(CheckState.Confirmed, result.Store.State);
         Assert.Equal(CheckState.Confirmed, result.WindowsUpdate.State);
         Assert.Equal(CheckState.Confirmed, result.Network.State);
 
-        var required = await service.CheckRequiredReadinessAsync();
+        var required = await service.CheckRequiredReadinessAsync(new(CheckState.NotChecked));
         Assert.Equal(CheckState.Confirmed, required.Store.State);
         Assert.Equal(CheckState.Confirmed, required.WindowsUpdate.State);
         Assert.Equal(CheckState.Confirmed, required.Network.State);
@@ -56,52 +56,62 @@ public sealed class WindowsReadinessTests
         var service = new WindowsReadinessService(components, components, components, components, components, components, components,
             NullLogger<WindowsReadinessService>.Instance);
 
-        var result = await service.CheckReadinessAsync();
+        var result = await service.CheckReadinessAsync(new(CheckState.NotChecked));
         Assert.Equal(CheckState.Unknown, result.BitLocker.State);
         Assert.Equal(CheckState.Confirmed, result.Store.State);
         Assert.Equal(CheckState.Confirmed, result.WindowsUpdate.State);
         Assert.Equal(CheckState.Confirmed, result.Network.State);
         Assert.Equal(CheckState.Confirmed, result.RecycleBin.State);
 
-        var required = await service.CheckRequiredReadinessAsync();
+        var required = await service.CheckRequiredReadinessAsync(new(CheckState.NotChecked));
         Assert.Equal(CheckState.Unknown, required.BitLocker.State);
         Assert.Equal(2, components.BitLockerReadCount);
     }
 
     [Fact]
-    public async Task RequiredChecksRefreshBitLockerAndOtherFlagsAfterEfsSearchFinishes()
+    public async Task ReadinessChecksDoNotStartOrWaitForEfsSearch()
     {
         var pending = new TaskCompletionSource<CheckResult>(TaskCreationOptions.RunContinuationsAsynchronously);
         var components = new FailingUpdateReadinessComponents { FailUpdates = false, ReadEfs = () => pending.Task };
         var service = new WindowsReadinessService(components, components, components, components, components, components, components,
             NullLogger<WindowsReadinessService>.Instance);
 
-        var check = service.CheckRequiredReadinessAsync();
-        Assert.False(check.IsCompleted);
-        Assert.Equal(1, components.EfsReadCount);
-        Assert.Equal(0, components.BitLockerReadCount);
-        pending.SetResult(new(CheckState.Confirmed));
-
-        Assert.Equal(CheckState.Confirmed, (await check).Efs.State);
+        var unsearched = new CheckResult(CheckState.NotChecked);
+        var full = await service.CheckReadinessAsync(unsearched);
+        Assert.Same(unsearched, full.Efs);
+        Assert.Equal(0, components.EfsReadCount);
         Assert.Equal(1, components.BitLockerReadCount);
+
+        var required = await service.CheckRequiredReadinessAsync(unsearched);
+        Assert.Same(unsearched, required.Efs);
+        Assert.Equal(0, components.EfsReadCount);
+        Assert.Equal(2, components.BitLockerReadCount);
+
+        using var cancellation = new CancellationTokenSource();
+        var manual = service.CheckEfsAsync(cancellation.Token);
+        Assert.False(manual.IsCompleted);
+        Assert.Equal(1, components.EfsReadCount);
+        Assert.Equal(cancellation.Token, components.EfsCancellationToken);
+        pending.SetResult(new(CheckState.Confirmed));
+        Assert.Equal(CheckState.Confirmed, (await manual).State);
     }
 
     [Fact]
-    public async Task RequiredChecksBeforeConfirmationReuseEfsAndRefreshItOnlyBeforeLaunch()
+    public async Task RequiredChecksBeforeConfirmationAndLaunchPreserveEfsResult()
     {
         var components = new FailingUpdateReadinessComponents { FailUpdates = false };
         var service = new WindowsReadinessService(components, components, components, components, components, components, components,
             NullLogger<WindowsReadinessService>.Instance);
-        var previous = new CheckResult(CheckState.Confirmed);
+        var previous = new CheckResult(CheckState.NeedsAction, "EFS test");
 
         var beforeConfirmation = await service.CheckRequiredReadinessAsync(previous);
         Assert.Same(previous, beforeConfirmation.Efs);
         Assert.Equal(0, components.EfsReadCount);
         Assert.Equal(1, components.BitLockerReadCount);
 
-        var beforeLaunch = await service.CheckRequiredReadinessAsync();
-        Assert.Equal(CheckState.Confirmed, beforeLaunch.Efs.State);
-        Assert.Equal(1, components.EfsReadCount);
+        var beforeLaunch = await service.CheckRequiredReadinessAsync(previous);
+        Assert.Same(previous, beforeLaunch.Efs);
+        Assert.Equal(0, components.EfsReadCount);
         Assert.Equal(2, components.BitLockerReadCount);
     }
 
@@ -312,6 +322,7 @@ public sealed class WindowsReadinessTests
         public int RecycleBinReadCount { get; private set; }
         public int BitLockerReadCount { get; private set; }
         public int EfsReadCount { get; private set; }
+        public CancellationToken EfsCancellationToken { get; private set; }
         public Func<Task<CheckResult>>? ReadEfs { get; init; }
 
         public string GetDescription() => "Test Windows";
@@ -328,9 +339,10 @@ public sealed class WindowsReadinessTests
                 : Task.FromResult(new CheckResult(CheckState.Confirmed));
         }
 
-        Task<CheckResult> IEfsService.GetStatusAsync()
+        Task<CheckResult> IEfsService.GetStatusAsync(CancellationToken cancellationToken)
         {
             EfsReadCount++;
+            EfsCancellationToken = cancellationToken;
             return ReadEfs?.Invoke() ?? Task.FromResult(new CheckResult(CheckState.Confirmed));
         }
 
