@@ -89,6 +89,7 @@ publish/
 *.[Pp]ublish.xml
 *.azurePubxml
 *.pubxml
+!Properties/PublishProfiles/UsbWinX64.pubxml
 *.publishsettings
 AppPackages/
 csx/
@@ -135,4 +136,5 @@ trush/
 media/
 unattend.xml
 .sysprephelper/
-/logs/
+logs/
+docs/Analyze

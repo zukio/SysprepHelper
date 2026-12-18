@@ -1,23 +1,52 @@
 <Window x:Class="SysprepHelper.Views.SysprepConfirmationWindow"
-        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Style="{StaticResource SysprepConfirmationWindowStyle}"
-        Title="Sysprep の実行確認" SizeToContent="Height" ResizeMode="NoResize"
-        WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
-    <StackPanel Style="{StaticResource PageBody}">
-        <TextBlock Style="{StaticResource ResultTitle}" Text="展開先のローカル管理者"/>
-        <Label Target="{Binding ElementName=UserNameInput}" Content="ユーザー名"
-               Style="{StaticResource CredentialFieldLabel}"/>
-        <TextBox x:Name="UserNameInput" Style="{StaticResource CredentialInput}" TextChanged="OnInputChanged"/>
-        <Label Target="{Binding ElementName=PasswordInput}" Content="パスワード"
-               Style="{StaticResource CredentialFieldLabel}"/>
-        <PasswordBox x:Name="PasswordInput" Style="{StaticResource CredentialInput}" PasswordChanged="OnInputChanged"/>
-        <TextBlock Style="{StaticResource SysprepConfirmationNote}"
-                   Text="Sysprep が完了すると PC は自動的にシャットダウンします。シャットダウン後は Windows を再起動せず、WinPE 版 True Image でバックアップしてください。"/>
-        <StackPanel Style="{StaticResource ConfirmationActions}" Orientation="Horizontal" HorizontalAlignment="Right">
-            <Button Content="キャンセル" IsCancel="True" Style="{StaticResource ActionButton}"/>
-            <Button x:Name="RunButton" Content="実行" IsEnabled="False" IsDefault="True" Click="OnRun"
-                    Style="{StaticResource ConfirmRemovalButton}"/>
-        </StackPanel>
-    </StackPanel>
+				xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+				xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+				Style="{StaticResource SysprepConfirmationWindowStyle}"
+				Title="Sysprep の実行確認"
+				SizeToContent="Height"
+				ResizeMode="NoResize"
+				WindowStartupLocation="CenterOwner"
+				ShowInTaskbar="False">
+	<StackPanel Style="{StaticResource PageBody}">
+		<TextBlock Style="{StaticResource ResultTitle}"
+							 Text="展開先のローカルアカウント"/>
+		<Label Target="{Binding ElementName=UserNameInput}"
+					 Content="ユーザー名"
+					 Style="{StaticResource CredentialFieldLabel}"/>
+		<TextBox x:Name="UserNameInput"
+						 Style="{StaticResource CredentialInput}"
+						 TextChanged="OnInputChanged"/>
+		<Label Target="{Binding ElementName=PasswordInput}"
+					 Content="パスワード"
+					 Style="{StaticResource CredentialFieldLabel}"/>
+		<PasswordBox x:Name="PasswordInput"
+								 Style="{StaticResource CredentialInput}"
+								 PasswordChanged="OnInputChanged"/>
+		<Label Target="{Binding ElementName=PasswordConfirmationInput}"
+					 Content="パスワード（再入力）"
+					 Style="{StaticResource CredentialFieldLabel}"/>
+		<PasswordBox x:Name="PasswordConfirmationInput"
+								 Style="{StaticResource CredentialInput}"
+								 PasswordChanged="OnInputChanged"/>
+		<TextBlock x:Name="PasswordMismatchMessage"
+							 Style="{StaticResource SysprepConfirmationNote}"
+							 Foreground="{StaticResource ErrorBrush}"
+							 Visibility="Collapsed"
+							 Text="パスワードが一致しません。"/>
+		<TextBlock Style="{StaticResource SysprepConfirmationNote}"
+							 Text="Sysprep が完了すると PC は自動的にシャットダウンします。シャットダウン後は Windows を再起動せず、イメージをバックアップしてください。"/>
+		<StackPanel Style="{StaticResource ConfirmationActions}"
+								Orientation="Horizontal"
+								HorizontalAlignment="Right">
+			<Button Content="キャンセル"
+							IsCancel="True"
+							Style="{StaticResource ActionButton}"/>
+			<Button x:Name="RunButton"
+							Content="実行"
+							IsEnabled="False"
+							IsDefault="True"
+							Click="OnRun"
+							Style="{StaticResource ConfirmRemovalButton}"/>
+		</StackPanel>
+	</StackPanel>
 </Window>

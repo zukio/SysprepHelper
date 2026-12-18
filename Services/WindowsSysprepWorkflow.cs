@@ -92,20 +92,26 @@ internal sealed class WindowsSysprepWorkflow(
 
         var diagnostics = logReader.Read(startedAt);
         logSaved &= SaveLogs(runId, diagnostics);
-        var succeeded = process.ExitCode == 0;
+        var processExitCode = $"0x{process.ExitCode:X8}";
+        var succeeded = process.ExitCode == 0 && !diagnostics.HasFailure;
         var package = succeeded ? null : diagnostics.Package;
-        var code = succeeded ? null : diagnostics.ErrorCode ?? $"0x{process.ExitCode:X8}";
+        var code = diagnostics.ErrorCode;
         var message = succeeded ? "Sysprep が完了しました。シャットダウン後は WinPE からバックアップしてください。"
             : package is not null ? "今回の Sysprep ログから Appx パッケージの不整合を検出しました。"
-            : $"Sysprep がエラーで終了しました（終了コード: 0x{process.ExitCode:X8}）。";
+            : diagnostics.HasFailure ? "今回の Sysprep ログから実行失敗を検出しました。"
+            : $"Sysprep がエラーで終了しました（終了コード: {processExitCode}）。";
         historySaved &= Save(() => artifacts.AppendHistory(Entry(runId, "Sysprep", succeeded ? "成功" : "失敗",
-            message, code, package)));
+            message, code, package, processExitCode: processExitCode)));
         if (package is not null)
         {
             _lastFailure = new(runId, package, code);
         }
 
-        var log = $"Sysprep 終了コード: 0x{process.ExitCode:X8}";
+        var log = $"Sysprep 終了コード: {processExitCode}";
+        if (code is not null)
+        {
+            log += $"{Environment.NewLine}Sysprep ログ内エラーコード: {code}";
+        }
         if (diagnostics.Activity.Length > 0)
         {
             log += $"{Environment.NewLine}{Environment.NewLine}[{SysprepLogReader.ActivityFile}]{Environment.NewLine}{diagnostics.Activity}";
@@ -116,7 +122,9 @@ internal sealed class WindowsSysprepWorkflow(
             log += $"{Environment.NewLine}{Environment.NewLine}[{SysprepLogReader.ErrorFile}]{Environment.NewLine}{diagnostics.Errors}";
         }
 
-        return new(succeeded, WithWarnings(message, logSaved && historySaved, diagnostics.ReadIncomplete), log, code, package);
+        logSaved &= Save(() => artifacts.WriteLog(runId, "execution.log", log));
+        return new(succeeded, WithWarnings(message, logSaved && historySaved, diagnostics.ReadIncomplete), log,
+            succeeded ? null : code, package, ProcessExitCode: processExitCode);
     }
 
     private ProcessStartInfo CreateStartInfo(string answerPath)
@@ -187,9 +195,9 @@ internal sealed class WindowsSysprepWorkflow(
     }
 
     private static SysprepHistoryEntry Entry(string id, string operation, string result, string message,
-        string? code = null, AppxPackage? package = null, string? repair = null) =>
+        string? code = null, AppxPackage? package = null, string? repair = null, string? processExitCode = null) =>
         new(id, DateTimeOffset.Now, Environment.OSVersion.Version.Build.ToString(System.Globalization.CultureInfo.InvariantCulture),
-            operation, result, message, code, package?.Name, package?.FullName, repair);
+            operation, result, message, code, package?.Name, package?.FullName, repair, processExitCode);
 
     private static string WithWarnings(string message, bool saved, bool logIncomplete)
     {

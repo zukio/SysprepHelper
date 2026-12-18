@@ -37,9 +37,12 @@ public sealed class SysprepWorkflowTests : IDisposable
         Assert.Empty(runner.Requests);
     }
 
-    [Fact]
-    public async Task WorkflowSavesOnlyCurrentDiagnosticsAndRepairsConfirmedTargetBeforeRetry()
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public async Task WorkflowSavesOnlyCurrentDiagnosticsAndRepairsConfirmedTargetBeforeRetry(int firstExitCode)
     {
+        const string failedPackage = "Microsoft.OneDrive.Photos_26.212.1029.6_neutral__8wekyb3d8bbwe";
         CopyTemplate();
         using var credentials = TestCredentials.Create();
         var activity = Path.Combine(_paths.PantherDirectory, SysprepLogReader.ActivityFile);
@@ -50,7 +53,7 @@ public sealed class SysprepWorkflowTests : IDisposable
         {
             if (start.FileName == _paths.PowerShell)
             {
-                Assert.Equal(Photos, start.Environment["SYSPREPHELPER_PACKAGE_FULL_NAME"]);
+                Assert.Equal(failedPackage, start.Environment["SYSPREPHELPER_PACKAGE_FULL_NAME"]);
                 return Task.FromResult(new WindowsProcessResult(0, "REGISTERED:REMOVED\nPROVISIONED:NOT_FOUND"));
             }
 
@@ -65,11 +68,13 @@ public sealed class SysprepWorkflowTests : IDisposable
             Assert.Equal(TestCredentials.Password, answer.Descendants(ns + "Password").Single().Element(ns + "Value")!.Value);
             if (++runs == 1)
             {
-                File.AppendAllText(activity, PackageLine(DateTime.Now, Photos));
+                File.AppendAllText(activity, PackageLine(DateTime.Now, failedPackage));
                 File.AppendAllText(errors,
-                    $"{DateTime.Now:yyyy-MM-dd HH:mm:ss}, Error SYSPRP Failed to remove apps for the current user: 0x80073CF2\n"
+                    $"{DateTime.Now:yyyy-MM-dd HH:mm:ss}, Error SYSPRP Failed to remove apps for the current user: 0x80073cf2\n"
+                    + $"{DateTime.Now:yyyy-MM-dd HH:mm:ss}, Error [0x0f0070] SYSPRP RunDlls:An error occurred while running registry sysprep DLLs, halting sysprep execution. dwRet = 0x3cf2\n"
+                    + $"{DateTime.Now:yyyy-MM-dd HH:mm:ss}, Error [0x0f00d8] SYSPRP WinMain:Hit failure while pre-validate sysprep generalize internal providers; hr = 0x80073cf2\n"
                     + $"{DateTime.Now:yyyy-MM-dd HH:mm:ss}, Error SYSPRP Password=TEST-CREDENTIAL\n");
-                return Task.FromResult(new WindowsProcessResult(1, ""));
+                return Task.FromResult(new WindowsProcessResult(firstExitCode, ""));
             }
 
             File.AppendAllText(errors, $"{DateTime.Now:yyyy-MM-dd HH:mm:ss}, Error SYSPRP SysprepSession::Validate: hr = 0x80004005\n");
@@ -80,8 +85,12 @@ public sealed class SysprepWorkflowTests : IDisposable
         var failed = await workflow.RunSysprepAsync(credentials);
         Assert.Empty(Directory.GetFiles(_paths.GeneratedAnswersDirectory, "*.xml"));
         Assert.False(failed.Succeeded);
-        Assert.Equal(Photos, failed.Package?.FullName);
-        Assert.Equal("0x80073CF2", failed.ErrorCode);
+        Assert.Equal(failedPackage, failed.Package?.FullName);
+        Assert.Equal("Microsoft.OneDrive.Photos", failed.Package?.Name);
+        Assert.Equal("0x80073cf2", failed.ErrorCode);
+        Assert.Equal($"0x{firstExitCode:X8}", failed.ProcessExitCode);
+        Assert.Contains($"Sysprep 終了コード: 0x{firstExitCode:X8}", failed.Log);
+        Assert.Contains("Sysprep ログ内エラーコード: 0x80073cf2", failed.Log);
         Assert.DoesNotContain(OlderPhotos, failed.Log);
         Assert.DoesNotContain("TEST-CREDENTIAL", failed.Log);
         Assert.False((await workflow.RemovePackageAsync(new("Microsoft.Windows.Photos", OlderPhotos))).RemovalVerified);
@@ -91,7 +100,7 @@ public sealed class SysprepWorkflowTests : IDisposable
         var retried = await workflow.RunSysprepAsync(credentials);
         Assert.Empty(Directory.GetFiles(_paths.GeneratedAnswersDirectory, "*.xml"));
         Assert.Null(retried.Package);
-        Assert.DoesNotContain(Photos, retried.Log);
+        Assert.DoesNotContain(failedPackage, retried.Log);
         Assert.Equal("0x80004005", retried.ErrorCode);
         Assert.False((await workflow.RemovePackageAsync(failed.Package!)).RemovalVerified);
         Assert.Equal(3, runner.Requests.Count);
@@ -99,12 +108,70 @@ public sealed class SysprepWorkflowTests : IDisposable
         var history = File.ReadAllText(Path.Combine(_temporary.FullName, "history.json"));
         using var json = JsonDocument.Parse(history);
         Assert.Equal(5, json.RootElement.GetArrayLength());
-        Assert.Contains(Photos, history);
+        var firstFailure = json.RootElement[1];
+        Assert.Equal("失敗", firstFailure.GetProperty("Result").GetString());
+        Assert.Equal($"0x{firstExitCode:X8}", firstFailure.GetProperty("ProcessExitCode").GetString());
+        Assert.Equal("0x80073cf2", firstFailure.GetProperty("ErrorCode").GetString());
+        Assert.Equal(failedPackage, firstFailure.GetProperty("PackageFullName").GetString());
+        var runId = firstFailure.GetProperty("RunId").GetString()!;
+        Assert.Equal(failed.Log, File.ReadAllText(Path.Combine(_temporary.FullName, "logs", runId, "execution.log")));
+        Assert.Contains(failedPackage, history);
         Assert.DoesNotContain(OlderPhotos, history);
         Assert.DoesNotContain("TEST-CREDENTIAL", history);
         var logs = Directory.GetFiles(Path.Combine(_temporary.FullName, "logs"), "*.log", SearchOption.AllDirectories);
-        Assert.Equal(4, logs.Length);
+        Assert.Equal(6, logs.Length);
         Assert.All(logs, path => Assert.DoesNotContain("TEST-CREDENTIAL", File.ReadAllText(path)));
+    }
+
+    [Theory]
+    [InlineData(0, "Error [0x0f00d8] SYSPRP WinMain:Hit failure while pre-validate sysprep generalize internal providers; hr = 0x80073cf2", false, "0x80073cf2")]
+    [InlineData(0, "Error [0x0f0070] SYSPRP RunDlls:An error occurred while running registry sysprep DLLs, halting sysprep execution. dwRet = 0x3cf2", false, "0x3cf2")]
+    [InlineData(0, "Error SYSPRP SysprepSession::Validate: hr = 0x80004005", false, "0x80004005")]
+    [InlineData(0, "Error SYSPRP SysprepSession::Execute: hr = 0x00000000, HResult: 0xC0040001", false, "0xC0040001")]
+    [InlineData(0, "Warning SYSPRP SysprepSession::Validate: hr = 0x80004005", true, null)]
+    [InlineData(0, "Error SYSPRP BCD: BiUpdateEfiEntry failed c000000d", true, null)]
+    [InlineData(0, "Warning SYSPRP WinMain:Hit failure while validating; hr = 0x80073cf2", true, null)]
+    [InlineData(1, "Info SYSPRP SysprepSession::CreateSession: Begin", false, null)]
+    public async Task WorkflowDistinguishesExplicitLogFailureFromOtherDiagnosticsAndProcessExit(
+        int exitCode, string line, bool succeeded, string? errorCode)
+    {
+        CopyTemplate();
+        using var credentials = TestCredentials.Create();
+        var errors = Path.Combine(_paths.PantherDirectory, SysprepLogReader.ErrorFile);
+        // An already present fatal error in Panther must not affect this run.
+        File.WriteAllText(errors, PackageLine(DateTime.Now, OlderPhotos));
+        var runner = new StubRunner(_ =>
+        {
+            File.AppendAllText(errors, $"{DateTime.Now:yyyy-MM-dd HH:mm:ss}, {line}\n");
+            return Task.FromResult(new WindowsProcessResult(exitCode, ""));
+        });
+
+        var result = await CreateWorkflow(runner).RunSysprepAsync(credentials);
+
+        Assert.Equal(succeeded, result.Succeeded);
+        Assert.Null(result.Package);
+        Assert.Equal(errorCode, result.ErrorCode);
+        Assert.Equal($"0x{exitCode:X8}", result.ProcessExitCode);
+        Assert.DoesNotContain(OlderPhotos, result.Log);
+        using var history = JsonDocument.Parse(File.ReadAllText(Path.Combine(_temporary.FullName, "history.json")));
+        var entry = history.RootElement[1];
+        Assert.Equal(succeeded ? "成功" : "失敗", entry.GetProperty("Result").GetString());
+        Assert.Equal(errorCode, entry.GetProperty("ErrorCode").GetString());
+        Assert.Equal(result.ProcessExitCode, entry.GetProperty("ProcessExitCode").GetString());
+    }
+
+    [Theory]
+    [InlineData("0x00000000")]
+    [InlineData("0x00000001")]
+    [InlineData("0x7fffffff")]
+    public void SuccessfulHResultDoesNotIndicateExecutionFailure(string code)
+    {
+        var reader = new SysprepLogReader(_paths.PantherDirectory);
+        var startedAt = DateTime.Now;
+        File.WriteAllText(Path.Combine(_paths.PantherDirectory, SysprepLogReader.ErrorFile),
+            $"{startedAt:yyyy-MM-dd HH:mm:ss}, Error SYSPRP SysprepSession::Validate: hr = {code}\n");
+
+        Assert.False(reader.Read(startedAt).HasFailure);
     }
 
     [Fact]
@@ -390,7 +457,7 @@ public sealed class SysprepWorkflowTests : IDisposable
     {
         public List<ProcessStartInfo> Requests { get; } = [];
 
-        public Task<WindowsProcessResult> RunAsync(ProcessStartInfo startInfo)
+        public Task<WindowsProcessResult> RunAsync(ProcessStartInfo startInfo, CancellationToken cancellationToken = default)
         {
             Requests.Add(startInfo);
             return run(startInfo);

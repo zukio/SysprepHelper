@@ -27,6 +27,9 @@ namespace SysprepHelper
                     services.AddSingleton<IStoreAutoUpdateService, StoreAutoUpdateService>();
                     services.AddSingleton<IWindowsUpdateService, WindowsUpdateService>();
                     services.AddSingleton<INetworkConnectivityService, NetworkConnectivityService>();
+                    services.AddSingleton<IBitLockerService, BitLockerService>();
+                    services.AddSingleton<IEfsService, EfsService>();
+                    services.AddSingleton<IRecycleBinService, RecycleBinService>();
                     services.AddSingleton<IReadinessService, WindowsReadinessService>();
                     services.AddSingleton(new SysprepPaths(AppContext.BaseDirectory, Environment.SystemDirectory));
                     services.AddSingleton<IWindowsProcessRunner, WindowsProcessRunner>();
@@ -35,6 +38,7 @@ namespace SysprepHelper
                     services.AddSingleton<IAppxRepairService, AppxRepairService>();
                     services.AddSingleton<ISysprepWorkflow, WindowsSysprepWorkflow>();
                     services.AddSingleton<Func<LocalAccountCredentials?>>(_ => PromptForCredentials);
+                    services.AddSingleton<Func<bool>>(_ => ConfirmBitLockerDecryption);
                     services.AddSingleton<MainViewModel>();
                     services.AddSingleton<MainView>();
                 })
@@ -76,6 +80,10 @@ namespace SysprepHelper
             return dialog.ShowDialog() == true ? dialog.Credentials : null;
         }
 
+        private bool ConfirmBitLockerDecryption() => MessageBox.Show(MainWindow,
+            "Windows がインストールされている OS ボリュームの BitLocker・デバイスの暗号化を解除します。完全な復号が完了するまでお待ちください。\n\n暗号化解除を開始しますか？",
+            "暗号化解除の確認", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes;
+
         protected override void OnExit(ExitEventArgs e)
         {
             try
@@ -100,6 +108,7 @@ namespace SysprepHelper
             {
                 if (_hostStarted)
                 {
+                    host.Services.GetRequiredService<MainViewModel>().StopEfsSearch();
                     // Avoid capturing the WPF synchronization context while stopping.
                     Task.Run(() => host.StopAsync()).GetAwaiter().GetResult();
                 }

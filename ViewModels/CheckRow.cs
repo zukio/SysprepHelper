@@ -8,4 +8,5 @@ internal sealed record CheckRow(
     CheckResult Result,
     bool IsSatisfied,
     string? ActionLabel = null,
-    ICommand? Action = null);
+    ICommand? Action = null,
+    bool IsRequired = true);

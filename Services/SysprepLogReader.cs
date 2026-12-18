@@ -9,7 +9,7 @@ using SysprepHelper.Models;
 namespace SysprepHelper.Services;
 
 internal sealed record SysprepDiagnostics(
-    string Activity, string Errors, AppxPackage? Package, string? ErrorCode, bool ReadIncomplete);
+    string Activity, string Errors, AppxPackage? Package, string? ErrorCode, bool ReadIncomplete, bool HasFailure);
 
 internal sealed partial class SysprepLogReader(string directory)
 {
@@ -28,11 +28,12 @@ internal sealed partial class SysprepLogReader(string directory)
         var entries = _activity.Concat(_errors).OrderBy(entry => entry.Timestamp).ToArray();
         var package = entries.LastOrDefault(entry => entry.Package is not null)?.Package;
         var code = entries.LastOrDefault(entry => entry.AppxErrorCode is not null)?.AppxErrorCode
+            ?? entries.LastOrDefault(entry => entry.IsFailure && entry.ErrorCode is not null)?.ErrorCode
             ?? entries.LastOrDefault(entry => entry.ErrorCode is not null)?.ErrorCode;
         return new(
             string.Join(Environment.NewLine, _activity.Select(entry => entry.Text)),
             string.Join(Environment.NewLine, _errors.Select(entry => entry.Text)),
-            package, code, !activityRead || !errorsRead);
+            package, code, !activityRead || !errorsRead, entries.Any(entry => entry.IsFailure));
     }
 
     private bool Refresh(string fileName, string? baseline, DateTime startedAt, ref List<LogEntry> lastRead)
@@ -113,21 +114,28 @@ internal sealed partial class SysprepLogReader(string directory)
             // Persist structured diagnostics only, since free-form Panther lines may contain answer-file data.
             var codeMatch = ErrorCode().Match(message);
             var appxCodeMatch = AppxErrorCode().Match(message);
-            var appxCode = appxCodeMatch.Success ? appxCodeMatch.Groups["code"].Value : null;
-            var code = appxCode ?? (codeMatch.Success ? codeMatch.Groups["code"].Value : null);
+            var appxCode = severity == "Error" && appxCodeMatch.Success ? appxCodeMatch.Groups["code"].Value : null;
+            var failedHResultMatch = FailedHResult().Match(message);
+            var failedHResult = severity == "Error" && failedHResultMatch.Success
+                ? failedHResultMatch.Groups["code"].Value : null;
+            var code = appxCode ?? failedHResult ?? (codeMatch.Success ? codeMatch.Groups["code"].Value : null);
+            var isFailure = severity == "Error" && (packageMatch.Success || appxCode is not null
+                || failedHResult is not null || ExecutionFailure().IsMatch(message));
             var operation = OperationName().Match(message).Value;
             var detail = package is not null ? $"Appx プロビジョニング不整合: {package.FullName}" : operation;
             if (severity != "Info" || detail.Length > 0)
             {
                 entries.Add(new(timestamp,
-                    $"{header.Groups["date"].Value}, {severity} SYSPRP {detail} {code}".TrimEnd(), package, code, appxCode));
+                    $"{header.Groups["date"].Value}, {severity} SYSPRP {detail} {code}".TrimEnd(),
+                    package, severity == "Error" ? code : null, appxCode, isFailure));
             }
         }
 
         return entries;
     }
 
-    private sealed record LogEntry(DateTime Timestamp, string Text, AppxPackage? Package, string? ErrorCode, string? AppxErrorCode);
+    private sealed record LogEntry(DateTime Timestamp, string Text, AppxPackage? Package, string? ErrorCode,
+        string? AppxErrorCode, bool IsFailure);
 
     [GeneratedRegex(@"^(?<date>\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}),\s*(?<severity>Info|Warning|Error)\s+(?:\[0x[0-9a-fA-F]+\]\s*)?SYSPRP\s+(?<message>.*)$")]
     private static partial Regex PantherLine();
@@ -142,9 +150,20 @@ internal sealed partial class SysprepLogReader(string directory)
     [GeneratedRegex(@"\b(?:hr|hresult|dwRet|error code)\s*[:=]\s*(?<code>0x[0-9a-f]{4,8})\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex ErrorCode();
 
+    // HRESULT failures have their high (severity) bit set. A nonzero success code is still a success.
+    [GeneratedRegex(@"\b(?:hr|hresult)\s*[:=]\s*(?<code>0x[89a-f][0-9a-f]{7})\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex FailedHResult();
+
     [GeneratedRegex(@"\AFailed to remove apps for the current user:\s*(?<code>0x[0-9a-f]{4,8})\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex AppxErrorCode();
 
-    [GeneratedRegex(@"\A[A-Za-z][A-Za-z0-9]*::[A-Za-z][A-Za-z0-9]*(?=:)")]
+    // Panther also records errors in ancillary operations; identify explicit execution/validation failures.
+    [GeneratedRegex(@"\A(?:WinMain:\s*(?:Hit failure|Hit error|Failed to|An error occurred)"
+        + @"|RunDlls:.*halting sysprep execution|RunPlatformActions:\s*Failed"
+        + @"|SysprepSession::(?:Validate|Execute):\s*Error|ActionPlatform::LaunchModule:\s*Failure occurred)",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex ExecutionFailure();
+
+    [GeneratedRegex(@"\A(?:[A-Za-z][A-Za-z0-9]*::[A-Za-z][A-Za-z0-9]*|WinMain|RunDlls|RunPlatformActions)(?=:)")]
     private static partial Regex OperationName();
 }
