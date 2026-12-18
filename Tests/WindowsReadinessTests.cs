@@ -13,7 +13,7 @@ public sealed class WindowsReadinessTests
     {
         var components = new FailingUpdateReadinessComponents();
         var service = new WindowsReadinessService(
-            components, components, components, components, NullLogger<WindowsReadinessService>.Instance);
+            components, components, components, components, components, NullLogger<WindowsReadinessService>.Instance);
 
         var result = await service.CheckReadinessAsync();
 
@@ -22,6 +22,42 @@ public sealed class WindowsReadinessTests
         Assert.Equal(CheckState.Unknown, result.WindowsUpdate.State);
         Assert.Contains("Windows Update", result.WindowsUpdate.Detail);
         Assert.Equal(CheckState.Confirmed, result.Network.State);
+        Assert.Equal(CheckState.Confirmed, result.RecycleBin.State);
+    }
+
+    [Fact]
+    public async Task RecycleBinReadFailureDoesNotAffectRequiredChecksOrPreflight()
+    {
+        var components = new FailingUpdateReadinessComponents { FailUpdates = false, FailRecycleBin = true };
+        var service = new WindowsReadinessService(components, components, components, components, components,
+            NullLogger<WindowsReadinessService>.Instance);
+
+        var result = await service.CheckReadinessAsync();
+        Assert.Equal(CheckState.Unknown, result.RecycleBin.State);
+        Assert.Contains("ゴミ箱", result.RecycleBin.Detail);
+        Assert.Equal(CheckState.Confirmed, result.Store.State);
+        Assert.Equal(CheckState.Confirmed, result.WindowsUpdate.State);
+        Assert.Equal(CheckState.Confirmed, result.Network.State);
+
+        var required = await service.CheckRequiredReadinessAsync();
+        Assert.Equal(CheckState.Confirmed, required.Store.State);
+        Assert.Equal(CheckState.Confirmed, required.WindowsUpdate.State);
+        Assert.Equal(CheckState.Confirmed, required.Network.State);
+        Assert.Equal(1, components.RecycleBinReadCount);
+    }
+
+    [Theory]
+    [InlineData(0L, nameof(CheckState.Confirmed))]
+    [InlineData(3L, nameof(CheckState.Notice))]
+    [InlineData(-1L, nameof(CheckState.Unknown))]
+    public void RecycleBinItemCountDeterminesItsDisplayState(long count, string state)
+    {
+        var result = RecycleBinService.Evaluate(count);
+        Assert.Equal(state, result.State.ToString());
+        if (count > 0)
+        {
+            Assert.Contains($"{count} 件", result.Detail);
+        }
     }
 
     [Theory]
@@ -109,13 +145,26 @@ public sealed class WindowsReadinessTests
     }
 
     private sealed class FailingUpdateReadinessComponents :
-        IWindowsSystemInfoService, IStoreAutoUpdateService, IWindowsUpdateService, INetworkConnectivityService
+        IWindowsSystemInfoService, IStoreAutoUpdateService, IWindowsUpdateService, INetworkConnectivityService, IRecycleBinService
     {
+        public bool FailUpdates { get; init; } = true;
+        public bool FailRecycleBin { get; init; }
+        public int RecycleBinReadCount { get; private set; }
+
         public string GetDescription() => "Test Windows";
 
         public CheckResult GetStatus() => new(CheckState.Confirmed);
 
-        public CheckResult GetStatus(bool includePendingUpdates) => throw new InvalidOperationException();
+        public CheckResult GetStatus(bool includePendingUpdates) => FailUpdates
+            ? throw new InvalidOperationException() : new(CheckState.Confirmed);
+
+        CheckResult IRecycleBinService.GetStatus()
+        {
+            RecycleBinReadCount++;
+            return FailRecycleBin ? throw new InvalidOperationException() : new(CheckState.Confirmed);
+        }
+
+        public void Empty() { }
 
         public void Disable()
         {

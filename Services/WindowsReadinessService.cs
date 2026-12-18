@@ -10,16 +10,23 @@ internal sealed class WindowsReadinessService(
     IStoreAutoUpdateService store,
     IWindowsUpdateService updates,
     INetworkConnectivityService network,
+    IRecycleBinService recycleBin,
     ILogger<WindowsReadinessService> logger) : IReadinessService
 {
     public async Task<ReadinessSnapshot> CheckReadinessAsync()
     {
         var systemInfo = ReadAsync(system.GetDescription, "システム情報", "システム情報を取得できませんでした。");
+        var recycleBinStatus = CheckRecycleBinAsync();
         var checks = await ReadChecksAsync(includePendingUpdates: true);
-        return new(await systemInfo, checks.Store, checks.WindowsUpdate, checks.Network);
+        return new(await systemInfo, checks.Store, checks.WindowsUpdate, checks.Network, await recycleBinStatus);
     }
 
     public Task<RequiredReadinessSnapshot> CheckRequiredReadinessAsync() => ReadChecksAsync(includePendingUpdates: false);
+
+    public Task<CheckResult> CheckRecycleBinAsync() => ReadAsync(recycleBin.GetStatus, "ゴミ箱",
+        new CheckResult(CheckState.Unknown, "ゴミ箱の状態を確認できませんでした。再チェックしてください。"));
+
+    public Task EmptyRecycleBinAsync() => Task.Run(recycleBin.Empty);
 
     private async Task<RequiredReadinessSnapshot> ReadChecksAsync(bool includePendingUpdates)
     {

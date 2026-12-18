@@ -193,6 +193,53 @@ public sealed class MainViewModelTests
         Assert.False(vm.ClearStoreUpdatePolicyCommand.CanExecute(null));
     }
 
+    [Theory]
+    [InlineData(nameof(CheckState.Confirmed))]
+    [InlineData(nameof(CheckState.Notice))]
+    [InlineData(nameof(CheckState.Unknown))]
+    public async Task RecycleBinStateNeverGatesSysprep(string state)
+    {
+        var binState = Enum.Parse<CheckState>(state);
+        var workflow = new FakeWorkflow { RecycleBin = new(binState) };
+        var vm = await CreateReadyViewModelAsync(workflow);
+        var row = Assert.Single(vm.CheckRows, item => !item.IsRequired);
+
+        Assert.Equal(binState, row.Result.State);
+        Assert.Equal(binState == CheckState.Confirmed, row.IsSatisfied);
+        Assert.Equal(binState == CheckState.Notice ? "ゴミ箱を空にする" : null, row.ActionLabel);
+        Assert.Equal(binState == CheckState.Notice, vm.EmptyRecycleBinCommand.CanExecute(null));
+        Assert.True(vm.RunCommand.CanExecute(null));
+
+        await vm.RunCommand.ExecuteAsync(null);
+        Assert.Equal(1, workflow.RunCount);
+        Assert.Equal(0, workflow.EmptyRecycleBinCount);
+        Assert.Equal(binState, vm.Readiness.RecycleBin.State);
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public async Task EmptyRecycleBinRefreshesOnlyItsStateAndKeepsSysprepAvailable(bool fails, bool cancelled)
+    {
+        var workflow = new FakeWorkflow
+        {
+            RecycleBin = RecycleBinService.Evaluate(2), FailEmptyRecycleBin = fails, CancelEmptyRecycleBin = cancelled
+        };
+        var vm = await CreateReadyViewModelAsync(workflow);
+
+        await vm.EmptyRecycleBinCommand.ExecuteAsync(null);
+
+        var expected = fails || cancelled ? CheckState.Notice : CheckState.Confirmed;
+        Assert.Equal(expected, vm.Readiness.RecycleBin.State);
+        Assert.Equal(1, workflow.EmptyRecycleBinCount);
+        Assert.Equal(1, workflow.RecycleBinReadCount);
+        Assert.Equal(1, workflow.ReadinessCount);
+        Assert.Equal(expected == CheckState.Notice, vm.EmptyRecycleBinCommand.CanExecute(null));
+        Assert.Equal(fails, vm.ReadinessActionError is not null);
+        Assert.True(vm.RunCommand.CanExecute(null));
+    }
+
     [Fact]
     public async Task SettingsLaunchFailureLeavesTheCheckResultsUsable()
     {
@@ -284,7 +331,7 @@ public sealed class MainViewModelTests
         await vm.RunCommand.ExecuteAsync(null);
 
         Assert.Equal(0, workflow.RunCount);
-        Assert.Equal(0, workflow.RequiredReadinessCount);
+        Assert.Equal(1, workflow.RequiredReadinessCount);
         Assert.Equal(WorkflowOperation.Idle, vm.Operation);
         Assert.False(vm.HasResult);
     }
@@ -293,7 +340,13 @@ public sealed class MainViewModelTests
     public async Task ReconnectingAfterOpeningSettingsBlocksLaunchAndRefreshesTheChecklist()
     {
         var workflow = new FakeWorkflow();
-        var vm = await CreateReadyViewModelAsync(workflow);
+        var confirmations = 0;
+        var vm = new MainViewModel(workflow, workflow, NullLogger<MainViewModel>.Instance, () =>
+        {
+            confirmations++;
+            return TestCredentials.Create();
+        }) { BackupConfirmed = true };
+        await vm.RecheckCommand.ExecuteAsync(null);
         await vm.OpenNetworkSettingsCommand.ExecuteAsync(null);
         Assert.Equal(CheckState.Confirmed, vm.Readiness.Network.State);
 
@@ -304,6 +357,7 @@ public sealed class MainViewModelTests
         Assert.Equal(1, workflow.RequiredReadinessCount);
         Assert.Equal(2, workflow.ReadinessCount);
         Assert.Equal(0, workflow.RunCount);
+        Assert.Equal(0, confirmations);
         Assert.Equal(CheckState.NeedsAction, vm.Readiness.Network.State);
         Assert.False(vm.RunCommand.CanExecute(null));
         Assert.False(vm.HasResult);
@@ -311,8 +365,60 @@ public sealed class MainViewModelTests
         workflow.Network = CheckState.Confirmed;
         await vm.RecheckCommand.ExecuteAsync(null);
         await vm.RunCommand.ExecuteAsync(null);
-        Assert.Equal(2, workflow.RequiredReadinessCount);
+        Assert.Equal(3, workflow.RequiredReadinessCount);
         Assert.Equal(1, workflow.RunCount);
+        Assert.Equal(1, confirmations);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ChangedStoreOrUpdateStatePreventsOpeningConfirmation(bool storeChanged)
+    {
+        var workflow = new FakeWorkflow();
+        var confirmations = 0;
+        var vm = new MainViewModel(workflow, workflow, NullLogger<MainViewModel>.Instance, () =>
+        {
+            confirmations++;
+            return TestCredentials.Create();
+        }) { BackupConfirmed = true };
+        await vm.RecheckCommand.ExecuteAsync(null);
+
+        if (storeChanged)
+        {
+            workflow.Store = CheckState.NeedsAction;
+        }
+        else
+        {
+            workflow.WindowsUpdate = WindowsUpdateService.Evaluate(true, false, null);
+        }
+
+        await vm.RunCommand.ExecuteAsync(null);
+
+        Assert.Equal(1, workflow.RequiredReadinessCount);
+        Assert.Equal(0, confirmations);
+        Assert.Equal(0, workflow.RunCount);
+        Assert.False(vm.RunCommand.CanExecute(null));
+        Assert.Equal(WorkflowOperation.Idle, vm.Operation);
+    }
+
+    [Fact]
+    public async Task ReconnectingWhileEnteringCredentialsPreventsSysprepLaunch()
+    {
+        var workflow = new FakeWorkflow();
+        var vm = new MainViewModel(workflow, workflow, NullLogger<MainViewModel>.Instance, () =>
+        {
+            workflow.Network = CheckState.NeedsAction;
+            return TestCredentials.Create();
+        }) { BackupConfirmed = true };
+        await vm.RecheckCommand.ExecuteAsync(null);
+
+        await vm.RunCommand.ExecuteAsync(null);
+
+        Assert.Equal(2, workflow.RequiredReadinessCount);
+        Assert.Equal(0, workflow.RunCount);
+        Assert.Equal(CheckState.NeedsAction, vm.Readiness.Network.State);
+        Assert.False(vm.RunCommand.CanExecute(null));
     }
 
     [Fact]
@@ -334,7 +440,7 @@ public sealed class MainViewModelTests
 
         await vm.RunCommand.ExecuteAsync(null);
 
-        Assert.Equal(2, workflow.RequiredReadinessCount);
+        Assert.Equal(4, workflow.RequiredReadinessCount);
         Assert.Equal(1, workflow.RunCount);
         Assert.Equal(CheckState.NeedsAction, vm.Readiness.WindowsUpdate.State);
         Assert.Same(previous, vm.LastRun);
@@ -351,7 +457,7 @@ public sealed class MainViewModelTests
 
         await vm.RunCommand.ExecuteAsync(null);
 
-        Assert.Equal(1, workflow.RequiredReadinessCount);
+        Assert.Equal(2, workflow.RequiredReadinessCount);
         Assert.Equal(1, workflow.ReadinessCount);
         Assert.Equal(1, workflow.RunCount);
         Assert.Same(notice, vm.Readiness.WindowsUpdate);
@@ -366,7 +472,8 @@ public sealed class MainViewModelTests
         await vm.RunCommand.ExecuteAsync(null);
 
         Assert.Equal(0, workflow.RunCount);
-        Assert.All(vm.CheckRows, row => Assert.Equal(CheckState.Unknown, row.Result.State));
+        Assert.All(vm.CheckRows.Where(row => row.IsRequired), row => Assert.Equal(CheckState.Unknown, row.Result.State));
+        Assert.Equal(CheckState.Confirmed, vm.Readiness.RecycleBin.State);
         Assert.Equal("Windows 11", vm.Readiness.SystemInfo);
         Assert.False(vm.RunCommand.CanExecute(null));
         Assert.Equal(WorkflowOperation.Idle, vm.Operation);
@@ -397,6 +504,9 @@ public sealed class MainViewModelTests
         public CheckResult WindowsUpdate { get; set; } = new(CheckState.Confirmed);
         public bool FailRequiredReadiness { get; init; }
         public CheckState Network { get; set; } = CheckState.Confirmed;
+        public CheckResult RecycleBin { get; set; } = new(CheckState.Confirmed);
+        public bool FailEmptyRecycleBin { get; init; }
+        public bool CancelEmptyRecycleBin { get; init; }
         public bool FailSettingsLaunch { get; init; }
         public Func<Task<SysprepResult>> Run { get; set; } = () => Task.FromResult(Failure(Sample));
         public Func<Task<RepairResult>> Repair { get; set; } = () => Task.FromResult(new RepairResult(true, "削除を確認しました。"));
@@ -404,12 +514,36 @@ public sealed class MainViewModelTests
         public int ReadinessCount { get; private set; }
         public int RequiredReadinessCount { get; private set; }
         public int NetworkSettingsLaunchCount { get; private set; }
+        public int EmptyRecycleBinCount { get; private set; }
+        public int RecycleBinReadCount { get; private set; }
         public List<AppxPackage> RemovedPackages { get; } = [];
 
         public Task<ReadinessSnapshot> CheckReadinessAsync()
         {
             ReadinessCount++;
-            return Task.FromResult(new ReadinessSnapshot("Windows 11", new(Store), WindowsUpdate, new(Network)));
+            return Task.FromResult(new ReadinessSnapshot("Windows 11", new(Store), WindowsUpdate, new(Network), RecycleBin));
+        }
+
+        public Task<CheckResult> CheckRecycleBinAsync()
+        {
+            RecycleBinReadCount++;
+            return Task.FromResult(RecycleBin);
+        }
+
+        public Task EmptyRecycleBinAsync()
+        {
+            EmptyRecycleBinCount++;
+            if (FailEmptyRecycleBin)
+            {
+                return Task.FromException(new InvalidOperationException());
+            }
+
+            if (!CancelEmptyRecycleBin)
+            {
+                RecycleBin = new(CheckState.Confirmed);
+            }
+
+            return Task.CompletedTask;
         }
 
         public Task<RequiredReadinessSnapshot> CheckRequiredReadinessAsync()

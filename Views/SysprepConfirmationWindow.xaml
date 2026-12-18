@@ -34,8 +34,6 @@
 							 Visibility="Collapsed"
 							 Text="パスワードが一致しません。"/>
 		<TextBlock Style="{StaticResource SysprepConfirmationNote}"
-							 Text="実行時に現在の Windows のパスワードポリシー（最小文字数・複雑さ）と比較します。"/>
-		<TextBlock Style="{StaticResource SysprepConfirmationNote}"
 							 Text="Sysprep が完了すると PC は自動的にシャットダウンします。シャットダウン後は Windows を再起動せず、イメージをバックアップしてください。"/>
 		<StackPanel Style="{StaticResource ConfirmationActions}"
 								Orientation="Horizontal"

@@ -18,7 +18,8 @@ internal partial class MainViewModel(
 
 	[ObservableProperty]
 	[NotifyPropertyChangedFor(nameof(CheckRows), nameof(StatusMessage))]
-	[NotifyCanExecuteChangedFor(nameof(RunCommand), nameof(DisableStoreUpdatesCommand), nameof(ClearStoreUpdatePolicyCommand))]
+	[NotifyCanExecuteChangedFor(nameof(RunCommand), nameof(DisableStoreUpdatesCommand), nameof(ClearStoreUpdatePolicyCommand),
+			nameof(EmptyRecycleBinCommand))]
 	private ReadinessSnapshot _readiness = Unavailable("チェック結果を取得しています。", "システム情報を取得しています。");
 
 	[ObservableProperty]
@@ -38,7 +39,7 @@ internal partial class MainViewModel(
 	[NotifyPropertyChangedFor(nameof(CanEditReadiness), nameof(HasResult), nameof(ResultTitle), nameof(StatusMessage))]
 	[NotifyCanExecuteChangedFor(nameof(RecheckCommand), nameof(RunCommand), nameof(DisableStoreUpdatesCommand),
 			nameof(ClearStoreUpdatePolicyCommand), nameof(OpenUpdateSettingsCommand), nameof(OpenNetworkSettingsCommand),
-			nameof(ReviewRemovalCommand), nameof(ConfirmRemovalCommand))]
+			nameof(EmptyRecycleBinCommand), nameof(ReviewRemovalCommand), nameof(ConfirmRemovalCommand))]
 	private WorkflowOperation _operation;
 
 	[ObservableProperty]
@@ -71,8 +72,13 @@ internal partial class MainViewModel(
 		new("Windows Update を完了する", Readiness.WindowsUpdate, Readiness.WindowsUpdate.AllowsExecution,
 				"更新設定", OpenUpdateSettingsCommand),
 		new("インターネットから切断する", Readiness.Network,
-				Readiness.Network.State == CheckState.Confirmed, "接続設定", OpenNetworkSettingsCommand)
+				Readiness.Network.State == CheckState.Confirmed, "接続設定", OpenNetworkSettingsCommand),
+		RecycleBinCheckRow
 	];
+
+	private CheckRow RecycleBinCheckRow => Readiness.RecycleBin.State == CheckState.Notice
+			? new("ゴミ箱を確認する", Readiness.RecycleBin, false, "ゴミ箱を空にする", EmptyRecycleBinCommand, IsRequired: false)
+			: new("ゴミ箱を確認する", Readiness.RecycleBin, Readiness.RecycleBin.State == CheckState.Confirmed, IsRequired: false);
 
 	private CheckRow StoreCheckRow
 	{
@@ -124,12 +130,13 @@ internal partial class MainViewModel(
 		_ => "Sysprep を実行できます。"
 	};
 
-	private bool ChecksConfirmed => CheckRows.All(row => row.IsSatisfied);
+	private bool ChecksConfirmed => CheckRows.All(row => !row.IsRequired || row.IsSatisfied);
 
 	private bool CanRun() => CanEditReadiness && ChecksConfirmed && BackupConfirmed;
 
 	private bool CanDisableStoreUpdates() => CanEditReadiness && Readiness.Store.State == CheckState.NeedsAction;
 	private bool CanClearStoreUpdatePolicy() => CanEditReadiness && Readiness.Store.State == CheckState.Confirmed;
+	private bool CanEmptyRecycleBin() => CanEditReadiness && Readiness.RecycleBin.State == CheckState.Notice;
 	private bool CanChangeReadiness() => CanEditReadiness;
 	private bool CanStartRemovalReview() => CanEditReadiness && CanReviewRemoval;
 	private bool CanCancelRemoval() => IsConfirmingRemoval;
@@ -164,6 +171,33 @@ internal partial class MainViewModel(
 	private Task OpenNetworkSettingsAsync() => RefreshReadinessAsync(() => RunReadinessActionAsync(
 			readinessService.OpenNetworkSettingsAsync,
 			"接続設定を開けませんでした。Windows の設定から「ネットワークとインターネット」を開いてください。"));
+
+	[RelayCommand(CanExecute = nameof(CanEmptyRecycleBin))]
+	private async Task EmptyRecycleBinAsync()
+	{
+		if (!CanEmptyRecycleBin())
+		{
+			return;
+		}
+
+		Operation = WorkflowOperation.CheckingReadiness;
+		ReadinessActionError = null;
+		try
+		{
+			await RunReadinessActionAsync(readinessService.EmptyRecycleBinAsync,
+					"ゴミ箱を空にできませんでした。エクスプローラーでゴミ箱を確認してください。");
+			Readiness = Readiness with { RecycleBin = await readinessService.CheckRecycleBinAsync() };
+		}
+		catch (Exception error)
+		{
+			logger.LogWarning(error, "Could not refresh the Recycle Bin status.");
+			Readiness = Readiness with { RecycleBin = new(CheckState.Unknown, "ゴミ箱の状態を確認できませんでした。再チェックしてください。") };
+		}
+		finally
+		{
+			Operation = WorkflowOperation.Idle;
+		}
+	}
 
 	private async Task RunReadinessActionAsync(Func<Task> action, string errorMessage)
 	{
@@ -215,16 +249,23 @@ internal partial class MainViewModel(
 			return;
 		}
 
-		using var credentials = confirmSysprep();
-		if (credentials is null || !CanEditReadiness)
-		{
-			return;
-		}
-
 		Operation = WorkflowOperation.CheckingReadiness;
 		ReadinessActionError = null;
 		try
 		{
+			await RefreshRequiredReadinessAsync();
+			if (!ChecksConfirmed || !BackupConfirmed)
+			{
+				return;
+			}
+
+			using var credentials = confirmSysprep();
+			if (credentials is null)
+			{
+				return;
+			}
+
+			// The operator may change Windows settings while the confirmation dialog is open.
 			await RefreshRequiredReadinessAsync();
 			if (!ChecksConfirmed || !BackupConfirmed)
 			{
@@ -278,7 +319,8 @@ internal partial class MainViewModel(
 		catch (Exception error)
 		{
 			logger.LogWarning(error, "Could not refresh the required checks before starting Sysprep.");
-			Readiness = Unavailable("実行直前の状態を確認できませんでした。「再チェック」を選択してください。", Readiness.SystemInfo);
+			Readiness = Unavailable("実行直前の状態を確認できませんでした。「再チェック」を選択してください。", Readiness.SystemInfo)
+					with { RecycleBin = Readiness.RecycleBin };
 		}
 	}
 
@@ -362,6 +404,6 @@ internal partial class MainViewModel(
 	private static ReadinessSnapshot Unavailable(string message, string systemInfo)
 	{
 		var unknown = new CheckResult(CheckState.Unknown, message);
-		return new(systemInfo, unknown, unknown, unknown);
+		return new(systemInfo, unknown, unknown, unknown, unknown);
 	}
 }

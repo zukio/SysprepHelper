@@ -7,6 +7,8 @@ internal interface IReadinessService
 {
     Task<ReadinessSnapshot> CheckReadinessAsync();
     Task<RequiredReadinessSnapshot> CheckRequiredReadinessAsync();
+    Task<CheckResult> CheckRecycleBinAsync();
+    Task EmptyRecycleBinAsync();
     Task DisableStoreUpdatesAsync();
     Task ClearStoreUpdatePolicyAsync();
     Task OpenUpdateSettingsAsync();

@@ -14,7 +14,7 @@ internal sealed record CheckResult(CheckState State, string Detail = "")
 }
 
 internal sealed record ReadinessSnapshot(
-    string SystemInfo, CheckResult Store, CheckResult WindowsUpdate, CheckResult Network);
+    string SystemInfo, CheckResult Store, CheckResult WindowsUpdate, CheckResult Network, CheckResult RecycleBin);
 
 internal sealed record RequiredReadinessSnapshot(CheckResult Store, CheckResult WindowsUpdate, CheckResult Network);
 

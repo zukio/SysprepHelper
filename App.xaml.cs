@@ -27,6 +27,7 @@ namespace SysprepHelper
                     services.AddSingleton<IStoreAutoUpdateService, StoreAutoUpdateService>();
                     services.AddSingleton<IWindowsUpdateService, WindowsUpdateService>();
                     services.AddSingleton<INetworkConnectivityService, NetworkConnectivityService>();
+                    services.AddSingleton<IRecycleBinService, RecycleBinService>();
                     services.AddSingleton<IReadinessService, WindowsReadinessService>();
                     services.AddSingleton(new SysprepPaths(AppContext.BaseDirectory, Environment.SystemDirectory));
                     services.AddSingleton<IWindowsProcessRunner, WindowsProcessRunner>();
