@@ -136,4 +136,5 @@ trush/
 media/
 unattend.xml
 .sysprephelper/
-/logs/
+logs/
+docs/Analyze

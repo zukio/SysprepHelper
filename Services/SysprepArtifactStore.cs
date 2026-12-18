@@ -8,7 +8,7 @@ namespace SysprepHelper.Services;
 internal sealed record SysprepHistoryEntry(
     string RunId, DateTimeOffset Timestamp, string WindowsBuild, string Operation, string Result,
     string Message, string? ErrorCode = null, string? PackageName = null, string? PackageFullName = null,
-    string? RepairMethod = null);
+    string? RepairMethod = null, string? ProcessExitCode = null);
 
 internal sealed class SysprepArtifactStore(SysprepPaths paths)
 {

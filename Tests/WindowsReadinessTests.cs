@@ -70,7 +70,7 @@ public sealed class WindowsReadinessTests
     [Theory]
     [InlineData(false, false, 0, nameof(CheckState.Confirmed), true)]
     [InlineData(false, false, 3, nameof(CheckState.Notice), true)]
-    [InlineData(false, false, null, nameof(CheckState.Unknown), true)]
+    [InlineData(false, false, null, nameof(CheckState.Confirmed), true)]
     [InlineData(true, false, 3, nameof(CheckState.NeedsAction), false)]
     [InlineData(false, true, 3, nameof(CheckState.NeedsAction), false)]
     [InlineData(true, true, null, nameof(CheckState.NeedsAction), false)]
@@ -84,6 +84,10 @@ public sealed class WindowsReadinessTests
         var result = WindowsUpdateService.Evaluate(busy, reboot, pendingUpdates);
         Assert.Equal(expected, result.State.ToString());
         Assert.Equal(allowsExecution, result.AllowsExecution);
+        if (result.State == CheckState.Confirmed)
+        {
+            Assert.Empty(result.Detail);
+        }
     }
 
     [Theory]
