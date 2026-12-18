@@ -1,19 +1,120 @@
 # SysprepHelper
 
-Windows 11 Pro x64 向けのマスターイメージ作成支援ツールです。事前チェック、Sysprep 実行、ログに基づく Appx の修復を同じ画面で行えます。
+SysprepHelper は、Windows のマスターイメージ作成を支援する WPF アプリケーションです。
+事前チェック、Sysprep の実行、失敗の原因特定と修復を行います。
 
-Windows に .NET 10 SDK をインストールし、管理者権限の PowerShell で実行します。
+Windows 11 Pro x64 で動作確認済
+
+> **警告**  
+> Sysprep は Windows のシステム状態を変更し、実行後にシャットダウンします。
+> バックアップを取得していない環境では実行しないでください。
+
+## Installation
+
+最新の[Releases](https://github.com/zukio/SysprepHelper/releases)をダウンロード。
+
+1. USB メモリなどに解凍する。
+2. 対象の Windows にUSBを挿す。
+3. `SysprepHelper.exe` を実行する。
+
+## Usage
+
+1. `SysprepHelper.exe` を起動し、表示される確認に応じる。
+2. 画面の事前チェックを確認する。
+   - Store 自動更新の無効化または確認済み設定
+   - Windows Update の処理状態と再起動要求
+   - ネットワークの切断
+   - バックアップ取得の手動確認
+3. すべての必須チェックを完了し、Sysprep 実行
+4. ローカル管理者アカウントの情報を入力する。
+5. 成功後のシャットダウンを確認し、再び起動する前にマスターイメージを取得する。
+6. Sysprep が失敗した場合は、ログから特定されたパッケージと修復結果を確認する。
+7. USBに資格情報を含む一時ファイルが保存されていた場合は削除して終了。
+
+Sysprep 完了時は `sysprep.exe /generalize /oobe /shutdown /unattend:<応答ファイル>` を実行します。
+シャットダウン後は Windows を再起動せず、WinPE からバックアップを取得します。
+
+## 主な機能
+
+Windows をクローンする際、
+Microsoft は Sysprep による一般化を推奨していますが、
+一方でその実行を阻害するMicrosoft Storeアプリを強制的に自動インストールし、
+「Sysprepしてエラーが出たらアンインストール」を繰り返す対処法を案内しています。
+本アプリケーションは、そのような環境での Sysprep 実行を支援することを目的としています。
+
+- Store アプリの自動更新設定を確認、無効化、設定解除
+- Windows Update の処理状態、再起動要求、未適用更新を確認
+- ネットワーク接続状態を確認し、Windows のネットワーク設定を開く案内を表示
+- 必須の準備が完了した場合のみ Sysprep を実行
+- ローカル管理者アカウントの認証情報をもとに応答ファイルを実行直前に生成
+- Sysprep ログからエラーを抽出し、原因となった Appx パッケージを表示
+- 実行ログと対応履歴を USB 側に保存
+  - `history.json` に対応履歴を保存し、`logs/<実行ID>/` に今回の `setupact.log` と `setuperr.log` 相当の内容を保存します。
+
+## 開発
+
+開発にあたり、認証情報を Git にアップしないでください。
+
+### 必要なもの
+
+- Windows 11
+- .NET 10 SDK
+- Visual Studio 2026（18.0 以降）などの WPF 開発環境（任意）
+- Windows 11 x64 の検証環境（実機検証を行う場合）
+
+### 実行
+
+管理者権限の PowerShell でリポジトリのルートから実行します。
 
 ```powershell
 dotnet run --project .\SysprepHelper.csproj
 ```
 
-Store アプリの「無効化」は `AutoDownload` に DWORD の `2` を設定します。「設定解除」はその値だけを削除し、Microsoft Store アプリ側で自動更新を管理できる状態に戻します。操作後の表示条件は [仕様書](docs/specification.md) を参照してください。
+- 管理者権限で実行
+- USB メモリなどから直接実行できる Self-contained 配布を想定
 
-USB 上の `SysprepHelper.exe` と同じフォルダーに、認証情報が空欄の `unattend.template.xml` を置きます。実行確認画面で展開先のローカル管理者名とパスワードを入力すると、アプリは実行直前に USB の `.sysprephelper/` に応答ファイルを生成します。処理終了時と次回起動時にアプリの生成ファイルを削除します。削除に失敗した場合は、案内されたファイルを手動で削除してください。
+### テスト
 
-Sysprep 成功時は PC がシャットダウンします。シャットダウン後は Windows を再起動せず、WinPE 版 True Image でバックアップします。Windows Setup が Panther に保存するキャッシュは Windows 側で管理されます。OOBE 前のイメージには応答ファイルのキャッシュが含まれる可能性があります。 [Microsoft Learn](https://learn.microsoft.com/en-us/windows-hardware/manufacture/desktop/windows-setup-automation-overview#sensitive-data-in-answer-files)
+```powershell
+dotnet test .\Tests\SysprepHelper.Tests.csproj
+```
 
-診断ログと対応履歴は実行ファイルと同じドライブに保存します。
+開発 PC 上では、実際の Sysprep、Appx 削除、シャットダウンを実行しないでください。
+テストはダミーサービスまたは過去のログを使用して検証します。
 
-ホストサービスの起動・終了処理では、UI スレッドを待機しないでください。
+### Self-contained ビルド
+
+Visual Studio で `SysprepHelper.sln` を開き、構成を `Release` に変更してビルドすると、
+`bin/Release/net10.0-windows/win-x64/` に .NET ランタイムを含む実行ファイル一式が生成されます。
+
+USB 配布用の Single-file 形式を生成するには、次の手順で発行します。
+
+1. ソリューション エクスプローラーで `SysprepHelper` プロジェクトを右クリックし、「発行」を選択する。
+2. 発行プロファイル `UsbWinX64` を選択する。
+3. 「発行」を実行する。
+
+コマンドラインからも同じ発行プロファイルを利用できます。
+
+```powershell
+dotnet publish .\SysprepHelper.csproj -c Release -p:PublishProfile=UsbWinX64
+```
+
+発行先はプロジェクト直下の `publish/win-x64/` です。
+
+```text
+publish/win-x64/
+├── SysprepHelper.exe    約135 MB
+└── unattend.template.xml
+```
+
+`SysprepHelper.exe` と `unattend.template.xml` を同じフォルダーに置いた状態で USB メモリへコピーします。
+USB からの起動、オフライン動作、実機の Sysprep は別途検証が必要です。
+
+## 参考資料
+
+- [Fix Sysprep Appx errors.ps1](https://github.com/guyrleech/Microsoft/blob/master/Fix%20Sysprep%20Appx%20errors.ps1)
+- [Windows Setup Automation Overview](https://learn.microsoft.com/windows-hardware/manufacture/desktop/windows-setup-automation-overview)
+
+## License
+
+MIT License
