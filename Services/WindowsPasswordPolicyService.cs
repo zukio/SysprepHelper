@@ -16,21 +16,19 @@ internal sealed record WindowsPasswordPolicy(int? MinimumLength, bool? RequiresC
     public string? GetConfirmationMessage(string userName, SecureString password)
     {
         var warnings = new List<string>();
+        if (MinimumLength is null)
+        {
+            warnings.Add("Windows パスワードポリシーの最小文字数を取得できませんでした。");
+        }
+
+        if (RequiresComplexity is null)
+        {
+            warnings.Add("Windows パスワードポリシーの複雑さ設定を取得できませんでした。");
+        }
+
         if (ReadError is not null)
         {
             warnings.Add(ReadError);
-        }
-        else
-        {
-            if (MinimumLength is null)
-            {
-                warnings.Add("Windows パスワードポリシーの最小文字数を取得できませんでした。");
-            }
-
-            if (RequiresComplexity is null)
-            {
-                warnings.Add("Windows パスワードポリシーの複雑さ設定を取得できませんでした。");
-            }
         }
 
         var minimum = Math.Max(MinimumLength ?? 0, RequiresComplexity == true ? 6 : 0);
@@ -84,9 +82,31 @@ internal sealed record WindowsPasswordPolicy(int? MinimumLength, bool? RequiresC
     }
 }
 
-internal sealed class WindowsPasswordPolicyService(IWindowsProcessRunner processes)
+internal sealed class WindowsPasswordPolicyService(IWindowsProcessRunner processes, Func<int?> readMinimumLength)
 {
+    public WindowsPasswordPolicyService(IWindowsProcessRunner processes) : this(processes, ReadLocalMinimumLength) { }
+
     public async Task<WindowsPasswordPolicy> ReadAsync()
+    {
+        // The SAM's minimum length is the setting actually enforced for local accounts.
+        var minimum = readMinimumLength();
+        var merged = await ExportAsync(mergedPolicy: true);
+        minimum ??= merged.MinimumLength;
+        if (minimum is not null && merged.RequiresComplexity is not null)
+        {
+            return new(minimum, merged.RequiresComplexity);
+        }
+
+        // A successful merged export can omit settings. Read the local policy as well.
+        var local = await ExportAsync(mergedPolicy: false);
+        minimum ??= local.MinimumLength;
+        var complexity = merged.RequiresComplexity ?? local.RequiresComplexity;
+        var readError = minimum is not null && complexity is not null ? null
+            : local.ReadError ?? merged.ReadError ?? "ポリシーのエクスポート結果に必要な設定項目がありませんでした。";
+        return new(minimum, complexity, readError);
+    }
+
+    private async Task<WindowsPasswordPolicy> ExportAsync(bool mergedPolicy)
     {
         DirectoryInfo? directory = null;
         try
@@ -98,16 +118,31 @@ internal sealed class WindowsPasswordPolicyService(IWindowsProcessRunner process
                 UseShellExecute = false,
                 CreateNoWindow = true
             };
-            foreach (var argument in new[] { "/export", "/mergedpolicy", "/cfg", config, "/areas", "SECURITYPOLICY",
+            start.ArgumentList.Add("/export");
+            if (mergedPolicy)
+            {
+                start.ArgumentList.Add("/mergedpolicy");
+            }
+
+            foreach (var argument in new[] { "/cfg", config, "/areas", "SECURITYPOLICY",
                 "/log", Path.Combine(directory.FullName, "export.log"), "/quiet" })
             {
                 start.ArgumentList.Add(argument);
             }
 
             var process = await processes.RunAsync(start);
-            return process.ExitCode == 0
-                ? Parse(File.ReadAllText(config))
-                : new(null, null, $"Windows パスワードポリシーを取得できませんでした（終了コード: 0x{process.ExitCode:X8}）。");
+            if (process.ExitCode != 0)
+            {
+                return new(null, null, $"ポリシーのエクスポートに失敗しました（終了コード: 0x{process.ExitCode:X8}）。");
+            }
+
+            var configuration = File.ReadAllText(config);
+            if (configuration.Contains('\0'))
+            {
+                configuration = File.ReadAllText(config, Encoding.Unicode);
+            }
+
+            return Parse(configuration);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or Win32Exception
             or InvalidOperationException or SecurityException)
@@ -132,6 +167,29 @@ internal sealed class WindowsPasswordPolicyService(IWindowsProcessRunner process
         }
     }
 
+    internal static int? ReadLocalMinimumLength()
+    {
+        var status = NetUserModalsGet(null, 0, out var buffer);
+        try
+        {
+            // USER_MODALS_INFO_0 starts with usrmod0_min_passwd_len (DWORD).
+            return status == 0 && buffer != IntPtr.Zero ? Marshal.ReadInt32(buffer) : null;
+        }
+        finally
+        {
+            if (buffer != IntPtr.Zero)
+            {
+                NetApiBufferFree(buffer);
+            }
+        }
+    }
+
+    [DllImport("netapi32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+    private static extern uint NetUserModalsGet(string? serverName, uint level, out IntPtr buffer);
+
+    [DllImport("netapi32.dll", ExactSpelling = true)]
+    private static extern uint NetApiBufferFree(IntPtr buffer);
+
     internal static WindowsPasswordPolicy Parse(string configuration)
     {
         int? minimumLength = null;
@@ -140,6 +198,12 @@ internal sealed class WindowsPasswordPolicyService(IWindowsProcessRunner process
         using var reader = new StringReader(configuration);
         while (reader.ReadLine() is { } line)
         {
+            var comment = line.IndexOf(';');
+            if (comment >= 0)
+            {
+                line = line[..comment];
+            }
+
             line = line.Trim();
             if (line.StartsWith('['))
             {

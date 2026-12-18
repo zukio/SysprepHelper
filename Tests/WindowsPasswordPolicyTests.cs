@@ -64,34 +64,96 @@ public sealed class WindowsPasswordPolicyTests
     [InlineData(5)]
     public async Task ExportReadsPolicyAndCleansTemporaryFiles(int exitCode)
     {
-        string? directory = null;
+        var directories = new List<string>();
         var runner = new StubRunner(start =>
         {
             Assert.Equal(Path.Combine(Environment.SystemDirectory, "secedit.exe"), start.FileName);
             Assert.Equal("/export", start.ArgumentList[0]);
-            Assert.Contains("/mergedpolicy", start.ArgumentList);
+            Assert.Equal(directories.Count == 0, start.ArgumentList.Contains("/mergedpolicy"));
             Assert.Contains("SECURITYPOLICY", start.ArgumentList);
             var path = start.ArgumentList[start.ArgumentList.IndexOf("/cfg") + 1];
-            directory = Path.GetDirectoryName(path)!;
+            directories.Add(Path.GetDirectoryName(path)!);
             File.WriteAllText(path, "[System Access]\r\nMinimumPasswordLength = 7\r\nPasswordComplexity = 0", Encoding.Unicode);
             return new WindowsProcessResult(exitCode, "");
         });
 
-        var policy = await new WindowsPasswordPolicyService(runner).ReadAsync();
+        var policy = await new WindowsPasswordPolicyService(runner, () => null).ReadAsync();
 
-        Assert.NotNull(directory);
-        Assert.False(Directory.Exists(directory));
+        Assert.All(directories, directory => Assert.False(Directory.Exists(directory)));
         if (exitCode == 0)
         {
+            Assert.Single(directories);
             Assert.Equal(7, policy.MinimumLength);
             Assert.False(policy.RequiresComplexity);
         }
         else
         {
+            Assert.Equal(2, directories.Count);
             Assert.Null(policy.MinimumLength);
             Assert.Null(policy.RequiresComplexity);
-            Assert.Contains("取得できませんでした", policy.ReadError);
+            Assert.Contains("エクスポートに失敗しました", policy.ReadError);
         }
+    }
+
+    [Fact]
+    public async Task MissingMergedSettingsUseSamMinimumAndLocalComplexity()
+    {
+        var exports = new List<bool>();
+        var runner = new StubRunner(start =>
+        {
+            var merged = start.ArgumentList.Contains("/mergedpolicy");
+            exports.Add(merged);
+            var path = start.ArgumentList[start.ArgumentList.IndexOf("/cfg") + 1];
+            File.WriteAllText(path, merged ? "[Unicode]\nUnicode=yes\n[Version]\nRevision=1" :
+                "[System Access]\nMinimumPasswordLength = 12\nPasswordComplexity = 1", Encoding.Unicode);
+            return new WindowsProcessResult(0, "");
+        });
+
+        var policy = await new WindowsPasswordPolicyService(runner, () => 8).ReadAsync();
+
+        Assert.Equal(new[] { true, false }, exports);
+        Assert.Equal(8, policy.MinimumLength);
+        Assert.True(policy.RequiresComplexity);
+        Assert.Null(policy.ReadError);
+        using var password = new SecureString();
+        foreach (var character in "Abcdefg1") password.AppendChar(character);
+        Assert.Null(policy.GetConfirmationMessage("Administrator", password));
+    }
+
+    [Fact]
+    public async Task SamMinimumSurvivesWhenBothExportsOmitComplexity()
+    {
+        var runner = new StubRunner(start =>
+        {
+            var path = start.ArgumentList[start.ArgumentList.IndexOf("/cfg") + 1];
+            File.WriteAllText(path, "[System Access]\nMinimumPasswordLength = 0", Encoding.Unicode);
+            return new WindowsProcessResult(0, "");
+        });
+
+        var policy = await new WindowsPasswordPolicyService(runner, () => 10).ReadAsync();
+
+        Assert.Equal(10, policy.MinimumLength);
+        Assert.Null(policy.RequiresComplexity);
+        Assert.Contains("必要な設定項目がありませんでした", policy.ReadError);
+    }
+
+    [Fact]
+    public async Task ReadsUnicodeExportWithoutByteOrderMarkAndWithInlineComments()
+    {
+        var runner = new StubRunner(start =>
+        {
+            Assert.Contains("/mergedpolicy", start.ArgumentList);
+            var path = start.ArgumentList[start.ArgumentList.IndexOf("/cfg") + 1];
+            File.WriteAllText(path, "[System Access] ; comment\nMinimumPasswordLength = 5 ; comment\nPasswordComplexity = 0",
+                new UnicodeEncoding(bigEndian: false, byteOrderMark: false));
+            return new WindowsProcessResult(0, "");
+        });
+
+        var policy = await new WindowsPasswordPolicyService(runner, () => null).ReadAsync();
+
+        Assert.Equal(5, policy.MinimumLength);
+        Assert.False(policy.RequiresComplexity);
+        Assert.Null(policy.ReadError);
     }
 
     private sealed class StubRunner(Func<ProcessStartInfo, WindowsProcessResult> run) : IWindowsProcessRunner
