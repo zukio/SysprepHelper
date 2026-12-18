@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Win32;
+using System.Security.Principal;
 using SysprepHelper.Models;
 using SysprepHelper.Services;
 using Xunit;
@@ -13,7 +14,7 @@ public sealed class WindowsReadinessTests
     {
         var components = new FailingUpdateReadinessComponents();
         var service = new WindowsReadinessService(
-            components, components, components, components, components, NullLogger<WindowsReadinessService>.Instance);
+            components, components, components, components, components, components, components, NullLogger<WindowsReadinessService>.Instance);
 
         var result = await service.CheckReadinessAsync();
 
@@ -22,6 +23,7 @@ public sealed class WindowsReadinessTests
         Assert.Equal(CheckState.Unknown, result.WindowsUpdate.State);
         Assert.Contains("Windows Update", result.WindowsUpdate.Detail);
         Assert.Equal(CheckState.Confirmed, result.Network.State);
+        Assert.Equal(CheckState.Confirmed, result.BitLocker.State);
         Assert.Equal(CheckState.Confirmed, result.RecycleBin.State);
     }
 
@@ -29,7 +31,7 @@ public sealed class WindowsReadinessTests
     public async Task RecycleBinReadFailureDoesNotAffectRequiredChecksOrPreflight()
     {
         var components = new FailingUpdateReadinessComponents { FailUpdates = false, FailRecycleBin = true };
-        var service = new WindowsReadinessService(components, components, components, components, components,
+        var service = new WindowsReadinessService(components, components, components, components, components, components, components,
             NullLogger<WindowsReadinessService>.Instance);
 
         var result = await service.CheckReadinessAsync();
@@ -43,7 +45,77 @@ public sealed class WindowsReadinessTests
         Assert.Equal(CheckState.Confirmed, required.Store.State);
         Assert.Equal(CheckState.Confirmed, required.WindowsUpdate.State);
         Assert.Equal(CheckState.Confirmed, required.Network.State);
+        Assert.Equal(CheckState.Confirmed, required.BitLocker.State);
         Assert.Equal(1, components.RecycleBinReadCount);
+    }
+
+    [Fact]
+    public async Task BitLockerReadFailureIsUnknownWithoutAffectingOtherChecksAndIsRecheckedBeforeExecution()
+    {
+        var components = new FailingUpdateReadinessComponents { FailUpdates = false, FailBitLocker = true };
+        var service = new WindowsReadinessService(components, components, components, components, components, components, components,
+            NullLogger<WindowsReadinessService>.Instance);
+
+        var result = await service.CheckReadinessAsync();
+        Assert.Equal(CheckState.Unknown, result.BitLocker.State);
+        Assert.Equal(CheckState.Confirmed, result.Store.State);
+        Assert.Equal(CheckState.Confirmed, result.WindowsUpdate.State);
+        Assert.Equal(CheckState.Confirmed, result.Network.State);
+        Assert.Equal(CheckState.Confirmed, result.RecycleBin.State);
+
+        var required = await service.CheckRequiredReadinessAsync();
+        Assert.Equal(CheckState.Unknown, required.BitLocker.State);
+        Assert.Equal(2, components.BitLockerReadCount);
+    }
+
+    [Fact]
+    public async Task RequiredChecksRefreshBitLockerAndOtherFlagsAfterEfsSearchFinishes()
+    {
+        var pending = new TaskCompletionSource<CheckResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var components = new FailingUpdateReadinessComponents { FailUpdates = false, ReadEfs = () => pending.Task };
+        var service = new WindowsReadinessService(components, components, components, components, components, components, components,
+            NullLogger<WindowsReadinessService>.Instance);
+
+        var check = service.CheckRequiredReadinessAsync();
+        Assert.False(check.IsCompleted);
+        Assert.Equal(1, components.EfsReadCount);
+        Assert.Equal(0, components.BitLockerReadCount);
+        pending.SetResult(new(CheckState.Confirmed));
+
+        Assert.Equal(CheckState.Confirmed, (await check).Efs.State);
+        Assert.Equal(1, components.BitLockerReadCount);
+    }
+
+    [Fact]
+    public async Task RequiredChecksBeforeConfirmationReuseEfsAndRefreshItOnlyBeforeLaunch()
+    {
+        var components = new FailingUpdateReadinessComponents { FailUpdates = false };
+        var service = new WindowsReadinessService(components, components, components, components, components, components, components,
+            NullLogger<WindowsReadinessService>.Instance);
+        var previous = new CheckResult(CheckState.Confirmed);
+
+        var beforeConfirmation = await service.CheckRequiredReadinessAsync(previous);
+        Assert.Same(previous, beforeConfirmation.Efs);
+        Assert.Equal(0, components.EfsReadCount);
+        Assert.Equal(1, components.BitLockerReadCount);
+
+        var beforeLaunch = await service.CheckRequiredReadinessAsync();
+        Assert.Equal(CheckState.Confirmed, beforeLaunch.Efs.State);
+        Assert.Equal(1, components.EfsReadCount);
+        Assert.Equal(2, components.BitLockerReadCount);
+    }
+
+    [Fact]
+    public async Task InterruptedEfsSearchIsUnknown()
+    {
+        var components = new FailingUpdateReadinessComponents
+        {
+            ReadEfs = () => Task.FromCanceled<CheckResult>(new CancellationToken(canceled: true))
+        };
+        var service = new WindowsReadinessService(components, components, components, components, components, components, components,
+            NullLogger<WindowsReadinessService>.Instance);
+
+        Assert.Equal(CheckState.Unknown, (await service.CheckEfsAsync()).State);
     }
 
     [Theory]
@@ -58,6 +130,68 @@ public sealed class WindowsReadinessTests
         {
             Assert.Contains($"{count} 件", result.Detail);
         }
+    }
+
+    [Theory]
+    [InlineData("S-1-5-21-100-200-300-1001", "S-1-5-21-100-200-300-1001", true)]
+    [InlineData("S-1-5-21-100-200-300-1001", "S-1-5-21-100-200-300-1002", false)]
+    [InlineData("S-1-5-21-100-200-300-1001", "S-1-5-21-400-500-600-1001", false)]
+    [InlineData(null, "S-1-5-21-100-200-300-1001", false)]
+    [InlineData("S-1-5-21-100-200-300-1001", null, false)]
+    [InlineData(null, null, false)]
+    public void RecycleBinOperationsRequireMatchingSessionAndExecutionSids(string? sessionSid, string? executionSid, bool allowed)
+    {
+        var queries = 0;
+        var deletions = 0;
+        var service = new RecycleBinService(
+            () => (sessionSid is null ? null : new SecurityIdentifier(sessionSid),
+                   executionSid is null ? null : new SecurityIdentifier(executionSid)),
+            () => { queries++; return 2; }, () => deletions++);
+
+        var status = service.GetStatus();
+
+        if (allowed)
+        {
+            Assert.Equal(CheckState.Notice, status.State);
+            service.Empty();
+        }
+        else
+        {
+            Assert.Equal(CheckState.Unknown, status.State);
+            Assert.Contains("ユーザー", status.Detail);
+            var error = Assert.Throws<InvalidOperationException>(service.Empty);
+            Assert.Equal(status.Detail, error.Message);
+        }
+
+        Assert.Equal(allowed ? 1 : 0, queries);
+        Assert.Equal(allowed ? 1 : 0, deletions);
+    }
+
+    [Fact]
+    public void RecycleBinRechecksOwnershipImmediatelyBeforeEmptying()
+    {
+        var session = new SecurityIdentifier("S-1-5-21-100-200-300-1001");
+        var execution = session;
+        var service = new RecycleBinService(() => (session, execution), () => 2,
+            () => throw new InvalidOperationException("Native deletion should not be reached."));
+        Assert.Equal(CheckState.Notice, service.GetStatus().State);
+
+        execution = new SecurityIdentifier("S-1-5-21-100-200-300-1002");
+        var result = Assert.Throws<InvalidOperationException>(service.Empty);
+
+        Assert.Contains("異なります", result.Message);
+        Assert.Equal(CheckState.Unknown, service.GetStatus().State);
+    }
+
+    [Fact]
+    public void UnresolvableRecycleBinUserCannotQueryOrDelete()
+    {
+        var service = new RecycleBinService(() => throw new IdentityNotMappedException(),
+            () => throw new InvalidOperationException("Native query should not be reached."),
+            () => throw new InvalidOperationException("Native deletion should not be reached."));
+
+        Assert.Equal(CheckState.Unknown, service.GetStatus().State);
+        Assert.Contains("照合できませんでした", Assert.Throws<InvalidOperationException>(service.Empty).Message);
     }
 
     [Theory]
@@ -127,6 +261,30 @@ public sealed class WindowsReadinessTests
     }
 
     [Theory]
+    [InlineData(true, false, false, false, nameof(CheckState.NeedsAction), "Windows Update Agent")]
+    [InlineData(false, true, false, false, nameof(CheckState.NeedsAction), "RebootPending")]
+    [InlineData(false, false, true, false, nameof(CheckState.NeedsAction), "Windows Update (RebootRequired)")]
+    [InlineData(false, false, false, true, nameof(CheckState.Notice), "再起動を推奨")]
+    [InlineData(false, null, false, true, nameof(CheckState.Unknown), "CBS RebootPending")]
+    [InlineData(null, true, null, null, nameof(CheckState.NeedsAction), "RebootPending")]
+    [InlineData(false, false, false, null, nameof(CheckState.Unknown), "PendingFileRenameOperations")]
+    public void RebootIndicatorsAreEvaluatedIndependently(bool? wua, bool? cbs, bool? update, bool? rename, string state, string detail)
+    {
+        var result = WindowsUpdateService.Evaluate(false, wua, null, cbs, update, rename);
+        Assert.Equal(state, result.State.ToString());
+        Assert.Contains(detail, result.Detail);
+    }
+
+    [Fact]
+    public void PendingRenameRegistryValueRequiresANonemptyMultiString()
+    {
+        Assert.False(WindowsUpdateService.EvaluatePendingFileRename(null));
+        Assert.False(WindowsUpdateService.EvaluatePendingFileRename(Array.Empty<string>()));
+        Assert.True(WindowsUpdateService.EvaluatePendingFileRename(new[] { @"\??\C:\file.tmp", "" }));
+        Assert.Null(WindowsUpdateService.EvaluatePendingFileRename("invalid type"));
+    }
+
+    [Theory]
     [InlineData(0, false)]
     [InlineData(0x20 | 0x200, false)]
     [InlineData(0x40, true)]
@@ -145,11 +303,16 @@ public sealed class WindowsReadinessTests
     }
 
     private sealed class FailingUpdateReadinessComponents :
-        IWindowsSystemInfoService, IStoreAutoUpdateService, IWindowsUpdateService, INetworkConnectivityService, IRecycleBinService
+        IWindowsSystemInfoService, IStoreAutoUpdateService, IWindowsUpdateService, INetworkConnectivityService,
+        IBitLockerService, IEfsService, IRecycleBinService
     {
         public bool FailUpdates { get; init; } = true;
         public bool FailRecycleBin { get; init; }
+        public bool FailBitLocker { get; init; }
         public int RecycleBinReadCount { get; private set; }
+        public int BitLockerReadCount { get; private set; }
+        public int EfsReadCount { get; private set; }
+        public Func<Task<CheckResult>>? ReadEfs { get; init; }
 
         public string GetDescription() => "Test Windows";
 
@@ -157,6 +320,21 @@ public sealed class WindowsReadinessTests
 
         public CheckResult GetStatus(bool includePendingUpdates) => FailUpdates
             ? throw new InvalidOperationException() : new(CheckState.Confirmed);
+
+        public Task<CheckResult> GetStatusAsync()
+        {
+            BitLockerReadCount++;
+            return FailBitLocker ? Task.FromException<CheckResult>(new InvalidOperationException())
+                : Task.FromResult(new CheckResult(CheckState.Confirmed));
+        }
+
+        Task<CheckResult> IEfsService.GetStatusAsync()
+        {
+            EfsReadCount++;
+            return ReadEfs?.Invoke() ?? Task.FromResult(new CheckResult(CheckState.Confirmed));
+        }
+
+        public Task DisableAsync() => Task.CompletedTask;
 
         CheckResult IRecycleBinService.GetStatus()
         {

@@ -1,5 +1,6 @@
 using System;
 using System.Runtime.InteropServices;
+using System.Security.Principal;
 using SysprepHelper.Models;
 
 namespace SysprepHelper.Services;
@@ -10,12 +11,61 @@ internal interface IRecycleBinService
     void Empty();
 }
 
-internal sealed class RecycleBinService : IRecycleBinService
+internal sealed class RecycleBinService(
+    Func<(SecurityIdentifier? Session, SecurityIdentifier? Execution)> getUserSids,
+    Func<long> queryItemCount,
+    Action emptyRecycleBin) : IRecycleBinService
 {
     private const int Abort = unchecked((int)0x80004004);
     private const int Cancelled = unchecked((int)0x800704C7);
 
+    public RecycleBinService() : this(GetUserSids, QueryItemCount, EmptyNative) { }
+
     public CheckResult GetStatus()
+    {
+        var warning = GetOwnershipWarning();
+        return warning is null ? Evaluate(queryItemCount()) : new(CheckState.Unknown, warning);
+    }
+
+    public void Empty()
+    {
+        // Recheck immediately before the Shell call, even if the previous UI check succeeded.
+        var warning = GetOwnershipWarning();
+        if (warning is not null)
+        {
+            throw new InvalidOperationException(warning);
+        }
+
+        emptyRecycleBin();
+    }
+
+    private string? GetOwnershipWarning()
+    {
+        const string unknown = "サインイン中のユーザーと実行ユーザーを照合できませんでした。エクスプローラーでゴミ箱を確認してください。";
+        try
+        {
+            var (session, execution) = getUserSids();
+            if (session is null || execution is null)
+            {
+                return unknown;
+            }
+
+            return session.Equals(execution) ? null
+                : "サインイン中のユーザーと実行ユーザーが異なります。サインイン中のユーザーでエクスプローラーからゴミ箱を確認してください。";
+        }
+        catch (SystemException)
+        {
+            return unknown;
+        }
+    }
+
+    private static (SecurityIdentifier? Session, SecurityIdentifier? Execution) GetUserSids()
+    {
+        using var identity = WindowsIdentity.GetCurrent();
+        return (WindowsSessionUser.GetUserSid(), identity.User);
+    }
+
+    private static long QueryItemCount()
     {
         var info = new RecycleBinInfo { Size = (uint)Marshal.SizeOf<RecycleBinInfo>() };
         var result = SHQueryRecycleBinW(null, ref info);
@@ -24,10 +74,10 @@ internal sealed class RecycleBinService : IRecycleBinService
             throw new COMException("Could not query the Recycle Bin.", result);
         }
 
-        return Evaluate(info.ItemCount);
+        return info.ItemCount;
     }
 
-    public void Empty()
+    private static void EmptyNative()
     {
         // Preserve the Windows Shell's standard deletion confirmation and progress UI.
         var result = SHEmptyRecycleBinW(IntPtr.Zero, null, 0);

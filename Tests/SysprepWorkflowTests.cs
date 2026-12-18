@@ -126,6 +126,9 @@ public sealed class SysprepWorkflowTests : IDisposable
     [Theory]
     [InlineData(0, "Error [0x0f00d8] SYSPRP WinMain:Hit failure while pre-validate sysprep generalize internal providers; hr = 0x80073cf2", false, "0x80073cf2")]
     [InlineData(0, "Error [0x0f0070] SYSPRP RunDlls:An error occurred while running registry sysprep DLLs, halting sysprep execution. dwRet = 0x3cf2", false, "0x3cf2")]
+    [InlineData(0, "Error SYSPRP SysprepSession::Validate: hr = 0x80004005", false, "0x80004005")]
+    [InlineData(0, "Error SYSPRP SysprepSession::Execute: hr = 0x00000000, HResult: 0xC0040001", false, "0xC0040001")]
+    [InlineData(0, "Warning SYSPRP SysprepSession::Validate: hr = 0x80004005", true, null)]
     [InlineData(0, "Error SYSPRP BCD: BiUpdateEfiEntry failed c000000d", true, null)]
     [InlineData(0, "Warning SYSPRP WinMain:Hit failure while validating; hr = 0x80073cf2", true, null)]
     [InlineData(1, "Info SYSPRP SysprepSession::CreateSession: Begin", false, null)]
@@ -155,6 +158,20 @@ public sealed class SysprepWorkflowTests : IDisposable
         Assert.Equal(succeeded ? "成功" : "失敗", entry.GetProperty("Result").GetString());
         Assert.Equal(errorCode, entry.GetProperty("ErrorCode").GetString());
         Assert.Equal(result.ProcessExitCode, entry.GetProperty("ProcessExitCode").GetString());
+    }
+
+    [Theory]
+    [InlineData("0x00000000")]
+    [InlineData("0x00000001")]
+    [InlineData("0x7fffffff")]
+    public void SuccessfulHResultDoesNotIndicateExecutionFailure(string code)
+    {
+        var reader = new SysprepLogReader(_paths.PantherDirectory);
+        var startedAt = DateTime.Now;
+        File.WriteAllText(Path.Combine(_paths.PantherDirectory, SysprepLogReader.ErrorFile),
+            $"{startedAt:yyyy-MM-dd HH:mm:ss}, Error SYSPRP SysprepSession::Validate: hr = {code}\n");
+
+        Assert.False(reader.Read(startedAt).HasFailure);
     }
 
     [Fact]

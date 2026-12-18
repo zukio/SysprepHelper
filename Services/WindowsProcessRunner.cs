@@ -3,7 +3,7 @@ using System.Threading.Tasks;
 
 namespace SysprepHelper.Services;
 
-internal sealed record WindowsProcessResult(int ExitCode, string Output);
+internal sealed record WindowsProcessResult(int ExitCode, string Output, string ErrorOutput = "");
 
 internal interface IWindowsProcessRunner
 {
@@ -19,7 +19,10 @@ internal sealed class WindowsProcessRunner : IWindowsProcessRunner
         var output = startInfo.RedirectStandardOutput
             ? process.StandardOutput.ReadToEndAsync()
             : Task.FromResult("");
+        var errors = startInfo.RedirectStandardError
+            ? process.StandardError.ReadToEndAsync()
+            : Task.FromResult("");
         await process.WaitForExitAsync();
-        return new(process.ExitCode, await output);
+        return new(process.ExitCode, await output, await errors);
     }
 }

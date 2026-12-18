@@ -201,6 +201,17 @@
             </DataTrigger>
         </Style.Triggers>
     </Style>
+    <Style x:Key="CheckProgress" TargetType="{x:Type ProgressBar}">
+        <Setter Property="Height" Value="6" />
+        <Setter Property="Margin" Value="0,6,0,0" />
+        <Setter Property="Maximum" Value="100" />
+        <Setter Property="Foreground" Value="{StaticResource PrimaryBrush}" />
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding Result.Progress}" Value="{x:Null}">
+                <Setter Property="Visibility" Value="Collapsed" />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
     <Style x:Key="CheckActionButton" TargetType="{x:Type Button}" BasedOn="{StaticResource ActionButton}">
         <Setter Property="Margin" Value="12,0,0,0" />
         <Setter Property="VerticalAlignment" Value="Top" />

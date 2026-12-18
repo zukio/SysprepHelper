@@ -1,5 +1,6 @@
 using System;
 using System.Runtime.InteropServices;
+using System.Security.Principal;
 
 namespace SysprepHelper.Services;
 
@@ -7,17 +8,32 @@ internal static class WindowsSessionUser
 {
     private const int WtsCurrentSession = -1;
     private const int WtsUserName = 5;
+    private const int WtsDomainName = 7;
 
-    public static string GetUserName()
+    public static string GetUserName() => ReadSessionInformation(WtsUserName) ?? "";
+
+    public static SecurityIdentifier? GetUserSid()
     {
-        if (!WTSQuerySessionInformationW(IntPtr.Zero, WtsCurrentSession, WtsUserName, out var buffer, out _))
+        var userName = GetUserName();
+        var domain = ReadSessionInformation(WtsDomainName);
+        if (string.IsNullOrWhiteSpace(userName) || string.IsNullOrWhiteSpace(domain))
         {
-            return "";
+            return null;
+        }
+
+        return (SecurityIdentifier)new NTAccount(domain, userName).Translate(typeof(SecurityIdentifier));
+    }
+
+    private static string? ReadSessionInformation(int informationClass)
+    {
+        if (!WTSQuerySessionInformationW(IntPtr.Zero, WtsCurrentSession, informationClass, out var buffer, out _))
+        {
+            return null;
         }
 
         try
         {
-            return Marshal.PtrToStringUni(buffer) ?? "";
+            return Marshal.PtrToStringUni(buffer);
         }
         finally
         {

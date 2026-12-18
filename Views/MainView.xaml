@@ -39,6 +39,8 @@
 															 Style="{StaticResource CheckTitle}"/>
 										<TextBlock Text="{Binding Result.Detail}"
 															 Style="{StaticResource CheckDetail}"/>
+										<ProgressBar Value="{Binding Result.Progress, TargetNullValue=0, Mode=OneWay}"
+															 Style="{StaticResource CheckProgress}"/>
 									</StackPanel>
 									<Button Grid.Column="2"
 													Content="{Binding ActionLabel}"

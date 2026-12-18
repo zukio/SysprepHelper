@@ -5,8 +5,11 @@ namespace SysprepHelper.Services;
 
 internal interface IReadinessService
 {
-    Task<ReadinessSnapshot> CheckReadinessAsync();
-    Task<RequiredReadinessSnapshot> CheckRequiredReadinessAsync();
+    Task<ReadinessSnapshot> CheckReadinessAsync(CheckResult? previousEfs = null);
+    Task<RequiredReadinessSnapshot> CheckRequiredReadinessAsync(CheckResult? previousEfs = null);
+    Task<CheckResult> CheckEfsAsync();
+    Task<CheckResult> CheckBitLockerAsync();
+    Task DisableBitLockerAsync();
     Task<CheckResult> CheckRecycleBinAsync();
     Task EmptyRecycleBinAsync();
     Task DisableStoreUpdatesAsync();

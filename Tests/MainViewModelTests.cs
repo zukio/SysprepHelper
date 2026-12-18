@@ -217,6 +217,161 @@ public sealed class MainViewModelTests
     }
 
     [Theory]
+    [InlineData(nameof(CheckState.Confirmed), true)]
+    [InlineData(nameof(CheckState.NeedsAction), false)]
+    [InlineData(nameof(CheckState.Unknown), false)]
+    public async Task BitLockerIsARequiredCheck(string state, bool canRun)
+    {
+        var workflow = new FakeWorkflow { BitLocker = new(Enum.Parse<CheckState>(state)) };
+        var vm = await CreateReadyViewModelAsync(workflow);
+        var row = Assert.Single(vm.CheckRows, item => item.Title == "BitLocker・デバイスの暗号化を解除する");
+
+        Assert.True(row.IsRequired);
+        Assert.Equal(canRun, row.IsSatisfied);
+        Assert.Equal(canRun, vm.RunCommand.CanExecute(null));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task BitLockerIsRecheckedBeforeAndAfterCredentialConfirmation(bool changesDuringConfirmation)
+    {
+        var workflow = new FakeWorkflow();
+        var confirmations = 0;
+        var vm = new MainViewModel(workflow, workflow, NullLogger<MainViewModel>.Instance, () =>
+        {
+            confirmations++;
+            if (changesDuringConfirmation)
+            {
+                workflow.BitLocker = new(CheckState.NeedsAction);
+            }
+
+            return TestCredentials.Create();
+        }) { BackupConfirmed = true };
+        await vm.RecheckCommand.ExecuteAsync(null);
+        if (!changesDuringConfirmation)
+        {
+            workflow.BitLocker = new(CheckState.NeedsAction);
+        }
+
+        await vm.RunCommand.ExecuteAsync(null);
+
+        Assert.Equal(changesDuringConfirmation ? 1 : 0, confirmations);
+        Assert.Equal(changesDuringConfirmation ? 2 : 1, workflow.RequiredReadinessCount);
+        Assert.Equal(0, workflow.RunCount);
+        Assert.Equal(CheckState.NeedsAction, vm.Readiness.BitLocker.State);
+        Assert.False(vm.RunCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public async Task BitLockerDisableRequiresExplicitConfirmationAndPollsUntilDecrypted()
+    {
+        var workflow = new FakeWorkflow { BitLocker = BitLockerService.Evaluate("FullyEncrypted", 100) };
+        var confirmation = false;
+        var vm = new MainViewModel(workflow, workflow, NullLogger<MainViewModel>.Instance, TestCredentials.Create,
+            () => confirmation) { BackupConfirmed = true };
+        await vm.RecheckCommand.ExecuteAsync(null);
+        Assert.True(vm.DisableBitLockerCommand.CanExecute(null));
+
+        await vm.DisableBitLockerCommand.ExecuteAsync(null);
+        Assert.Equal(0, workflow.DisableBitLockerCount);
+
+        confirmation = true;
+        workflow.ReadBitLocker = () => workflow.BitLockerReadCount == 1
+            ? workflow.BitLocker : BitLockerService.Evaluate("FullyDecrypted", 0);
+        await vm.DisableBitLockerCommand.ExecuteAsync(null);
+        Assert.Equal(1, workflow.DisableBitLockerCount);
+        Assert.Equal(30, vm.Readiness.BitLocker.Progress);
+        Assert.False(vm.RunCommand.CanExecute(null));
+        Assert.False(vm.DisableBitLockerCommand.CanExecute(null));
+
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        while (vm.Readiness.BitLocker.State != CheckState.Confirmed)
+        {
+            await Task.Delay(30, timeout.Token);
+        }
+
+        Assert.True(vm.RunCommand.CanExecute(null));
+    }
+
+    [Theory]
+    [InlineData(nameof(CheckState.NeedsAction))]
+    [InlineData(nameof(CheckState.Unknown))]
+    public async Task EfsPreflightStatePreventsLaunchingSysprep(string state)
+    {
+        var workflow = new FakeWorkflow();
+        var confirmations = 0;
+        var vm = new MainViewModel(workflow, workflow, NullLogger<MainViewModel>.Instance, () =>
+        {
+            confirmations++;
+            workflow.Efs = new(Enum.Parse<CheckState>(state), "EFS test");
+            return TestCredentials.Create();
+        }) { BackupConfirmed = true };
+        await vm.RecheckCommand.ExecuteAsync(null);
+
+        await vm.RunCommand.ExecuteAsync(null);
+
+        Assert.Equal(1, confirmations);
+        Assert.Equal(0, workflow.RunCount);
+        Assert.Equal(2, workflow.EfsReadCount);
+        Assert.Equal(state, vm.Readiness.Efs.State.ToString());
+        Assert.False(vm.RunCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public async Task UnrelatedSettingsActionPreservesEfsResultsButPreflightSearchesAgain()
+    {
+        var workflow = new FakeWorkflow();
+        var vm = await CreateReadyViewModelAsync(workflow);
+        workflow.Efs = new(CheckState.NeedsAction, "EFS test");
+
+        await vm.OpenNetworkSettingsCommand.ExecuteAsync(null);
+        Assert.Equal(CheckState.Confirmed, vm.Readiness.Efs.State);
+
+        await vm.RunCommand.ExecuteAsync(null);
+        Assert.Equal(CheckState.NeedsAction, vm.Readiness.Efs.State);
+        Assert.Equal(0, workflow.RunCount);
+        Assert.False(vm.RunCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public async Task OtherChecklistResultsAreDisplayedWhileEfsSearchIsStillRunning()
+    {
+        var pending = new TaskCompletionSource<CheckResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var workflow = new FakeWorkflow { ReadEfs = () => pending.Task };
+        var vm = new MainViewModel(workflow, workflow, NullLogger<MainViewModel>.Instance, TestCredentials.Create)
+        { BackupConfirmed = true };
+
+        var checking = vm.RecheckCommand.ExecuteAsync(null);
+        Assert.False(checking.IsCompleted);
+        Assert.Equal(CheckState.Confirmed, vm.Readiness.BitLocker.State);
+        Assert.Equal(CheckState.Confirmed, vm.Readiness.WindowsUpdate.State);
+        Assert.Contains("検索しています", vm.Readiness.Efs.Detail);
+        Assert.False(vm.RunCommand.CanExecute(null));
+        pending.SetResult(new(CheckState.Confirmed));
+        await checking;
+        Assert.True(vm.RunCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public async Task ClearedPendingFileRenameNoticeDoesNotPersistButOptionalUpdatesDo()
+    {
+        var workflow = new FakeWorkflow
+        {
+            WindowsUpdate = WindowsUpdateService.Evaluate(false, false, 3, false, false, true)
+        };
+        var vm = await CreateReadyViewModelAsync(workflow);
+        Assert.Contains("PendingFileRenameOperations", vm.Readiness.WindowsUpdate.Detail);
+
+        await vm.RunCommand.ExecuteAsync(null);
+
+        Assert.Equal(CheckState.Notice, vm.Readiness.WindowsUpdate.State);
+        Assert.Contains("3 件", vm.Readiness.WindowsUpdate.Detail);
+        Assert.DoesNotContain("PendingFileRenameOperations", vm.Readiness.WindowsUpdate.Detail);
+        Assert.Equal(1, workflow.RunCount);
+    }
+
+    [Theory]
     [InlineData(false, false)]
     [InlineData(true, false)]
     [InlineData(false, true)]
@@ -332,6 +487,7 @@ public sealed class MainViewModelTests
 
         Assert.Equal(0, workflow.RunCount);
         Assert.Equal(1, workflow.RequiredReadinessCount);
+        Assert.Equal(1, workflow.EfsReadCount);
         Assert.Equal(WorkflowOperation.Idle, vm.Operation);
         Assert.False(vm.HasResult);
     }
@@ -458,9 +614,10 @@ public sealed class MainViewModelTests
         await vm.RunCommand.ExecuteAsync(null);
 
         Assert.Equal(2, workflow.RequiredReadinessCount);
+        Assert.Equal(2, workflow.EfsReadCount);
         Assert.Equal(1, workflow.ReadinessCount);
         Assert.Equal(1, workflow.RunCount);
-        Assert.Same(notice, vm.Readiness.WindowsUpdate);
+        Assert.Equal(notice, vm.Readiness.WindowsUpdate);
     }
 
     [Fact]
@@ -472,7 +629,8 @@ public sealed class MainViewModelTests
         await vm.RunCommand.ExecuteAsync(null);
 
         Assert.Equal(0, workflow.RunCount);
-        Assert.All(vm.CheckRows.Where(row => row.IsRequired), row => Assert.Equal(CheckState.Unknown, row.Result.State));
+        Assert.All(vm.CheckRows.Where(row => row.IsRequired && row.Title != "EFS 暗号化ファイルの確認"), row => Assert.Equal(CheckState.Unknown, row.Result.State));
+        Assert.Equal(CheckState.Confirmed, vm.Readiness.Efs.State);
         Assert.Equal(CheckState.Confirmed, vm.Readiness.RecycleBin.State);
         Assert.Equal("Windows 11", vm.Readiness.SystemInfo);
         Assert.False(vm.RunCommand.CanExecute(null));
@@ -504,6 +662,12 @@ public sealed class MainViewModelTests
         public CheckResult WindowsUpdate { get; set; } = new(CheckState.Confirmed);
         public bool FailRequiredReadiness { get; init; }
         public CheckState Network { get; set; } = CheckState.Confirmed;
+        public CheckResult BitLocker { get; set; } = new(CheckState.Confirmed);
+        public CheckResult Efs { get; set; } = new(CheckState.Confirmed);
+        public int DisableBitLockerCount { get; private set; }
+        public int BitLockerReadCount { get; private set; }
+        public Func<CheckResult>? ReadBitLocker { get; set; }
+        public Func<Task<CheckResult>>? ReadEfs { get; set; }
         public CheckResult RecycleBin { get; set; } = new(CheckState.Confirmed);
         public bool FailEmptyRecycleBin { get; init; }
         public bool CancelEmptyRecycleBin { get; init; }
@@ -516,12 +680,13 @@ public sealed class MainViewModelTests
         public int NetworkSettingsLaunchCount { get; private set; }
         public int EmptyRecycleBinCount { get; private set; }
         public int RecycleBinReadCount { get; private set; }
+        public int EfsReadCount { get; private set; }
         public List<AppxPackage> RemovedPackages { get; } = [];
 
-        public Task<ReadinessSnapshot> CheckReadinessAsync()
+        public Task<ReadinessSnapshot> CheckReadinessAsync(CheckResult? previousEfs = null)
         {
             ReadinessCount++;
-            return Task.FromResult(new ReadinessSnapshot("Windows 11", new(Store), WindowsUpdate, new(Network), RecycleBin));
+            return Task.FromResult(new ReadinessSnapshot("Windows 11", new(Store), WindowsUpdate, new(Network), BitLocker, previousEfs ?? Efs, RecycleBin));
         }
 
         public Task<CheckResult> CheckRecycleBinAsync()
@@ -546,16 +711,36 @@ public sealed class MainViewModelTests
             return Task.CompletedTask;
         }
 
-        public Task<RequiredReadinessSnapshot> CheckRequiredReadinessAsync()
+        public async Task<RequiredReadinessSnapshot> CheckRequiredReadinessAsync(CheckResult? previousEfs = null)
         {
             RequiredReadinessCount++;
             if (FailRequiredReadiness)
             {
-                return Task.FromException<RequiredReadinessSnapshot>(new InvalidOperationException());
+                throw new InvalidOperationException();
             }
 
+            var efs = previousEfs ?? await CheckEfsAsync();
             var update = WindowsUpdate.AllowsExecution ? new CheckResult(CheckState.Confirmed) : WindowsUpdate;
-            return Task.FromResult(new RequiredReadinessSnapshot(new(Store), update, new(Network)));
+            return new RequiredReadinessSnapshot(new(Store), update, new(Network), BitLocker, efs);
+        }
+
+        public Task<CheckResult> CheckBitLockerAsync()
+        {
+            BitLockerReadCount++;
+            return Task.FromResult(ReadBitLocker?.Invoke() ?? BitLocker);
+        }
+
+        public Task<CheckResult> CheckEfsAsync()
+        {
+            EfsReadCount++;
+            return ReadEfs?.Invoke() ?? Task.FromResult(Efs);
+        }
+
+        public Task DisableBitLockerAsync()
+        {
+            DisableBitLockerCount++;
+            BitLocker = BitLockerService.Evaluate("DecryptionInProgress", 70);
+            return Task.CompletedTask;
         }
 
         public Task DisableStoreUpdatesAsync()

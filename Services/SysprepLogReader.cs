@@ -115,8 +115,12 @@ internal sealed partial class SysprepLogReader(string directory)
             var codeMatch = ErrorCode().Match(message);
             var appxCodeMatch = AppxErrorCode().Match(message);
             var appxCode = severity == "Error" && appxCodeMatch.Success ? appxCodeMatch.Groups["code"].Value : null;
-            var code = appxCode ?? (codeMatch.Success ? codeMatch.Groups["code"].Value : null);
-            var isFailure = severity == "Error" && (packageMatch.Success || appxCode is not null || ExecutionFailure().IsMatch(message));
+            var failedHResultMatch = FailedHResult().Match(message);
+            var failedHResult = severity == "Error" && failedHResultMatch.Success
+                ? failedHResultMatch.Groups["code"].Value : null;
+            var code = appxCode ?? failedHResult ?? (codeMatch.Success ? codeMatch.Groups["code"].Value : null);
+            var isFailure = severity == "Error" && (packageMatch.Success || appxCode is not null
+                || failedHResult is not null || ExecutionFailure().IsMatch(message));
             var operation = OperationName().Match(message).Value;
             var detail = package is not null ? $"Appx プロビジョニング不整合: {package.FullName}" : operation;
             if (severity != "Info" || detail.Length > 0)
@@ -145,6 +149,10 @@ internal sealed partial class SysprepLogReader(string directory)
 
     [GeneratedRegex(@"\b(?:hr|hresult|dwRet|error code)\s*[:=]\s*(?<code>0x[0-9a-f]{4,8})\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex ErrorCode();
+
+    // HRESULT failures have their high (severity) bit set. A nonzero success code is still a success.
+    [GeneratedRegex(@"\b(?:hr|hresult)\s*[:=]\s*(?<code>0x[89a-f][0-9a-f]{7})\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex FailedHResult();
 
     [GeneratedRegex(@"\AFailed to remove apps for the current user:\s*(?<code>0x[0-9a-f]{4,8})\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex AppxErrorCode();

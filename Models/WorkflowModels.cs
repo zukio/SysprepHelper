@@ -8,15 +8,15 @@ internal enum CheckState
     Notice
 }
 
-internal sealed record CheckResult(CheckState State, string Detail = "")
+internal sealed record CheckResult(CheckState State, string Detail = "", int? Progress = null, string? OptionalNotice = null)
 {
     public bool AllowsExecution => State is CheckState.Confirmed or CheckState.Notice;
 }
 
 internal sealed record ReadinessSnapshot(
-    string SystemInfo, CheckResult Store, CheckResult WindowsUpdate, CheckResult Network, CheckResult RecycleBin);
+    string SystemInfo, CheckResult Store, CheckResult WindowsUpdate, CheckResult Network, CheckResult BitLocker, CheckResult Efs, CheckResult RecycleBin);
 
-internal sealed record RequiredReadinessSnapshot(CheckResult Store, CheckResult WindowsUpdate, CheckResult Network);
+internal sealed record RequiredReadinessSnapshot(CheckResult Store, CheckResult WindowsUpdate, CheckResult Network, CheckResult BitLocker, CheckResult Efs);
 
 internal sealed record AppxPackage(string Name, string FullName);
 
