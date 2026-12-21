@@ -1,3 +1,4 @@
+using SysprepHelper.Resources;
 using System;
 using Microsoft.Win32;
 
@@ -23,7 +24,7 @@ internal sealed class WindowsSystemInfoService : IWindowsSystemInfoService
 
     internal static string FormatDescription(string? productName, string? displayVersion, int build, int? revision)
     {
-        var edition = string.IsNullOrWhiteSpace(productName) ? "Windows（エディション不明）" : productName;
+        var edition = string.IsNullOrWhiteSpace(productName) ? Strings.EditionUnknown : productName;
         // The Windows 11 registry may still report a Windows 10 product name.
         const string windows10 = "Windows 10";
         if (build >= 22000 && edition.StartsWith(windows10, StringComparison.OrdinalIgnoreCase))
@@ -31,8 +32,8 @@ internal sealed class WindowsSystemInfoService : IWindowsSystemInfoService
             edition = "Windows 11" + edition[windows10.Length..];
         }
 
-        var version = string.IsNullOrWhiteSpace(displayVersion) ? "バージョン不明" : displayVersion;
+        var version = string.IsNullOrWhiteSpace(displayVersion) ? Strings.VersionUnknown : displayVersion;
         var buildNumber = revision is int value ? $"{build}.{value}" : $"{build}";
-        return $"{edition} {version}（ビルド {buildNumber}）";
+        return Strings.Format(Strings.SystemDescription, edition, version, buildNumber);
     }
 }

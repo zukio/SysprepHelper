@@ -1,3 +1,4 @@
+using SysprepHelper.Resources;
 using System;
 using System.Diagnostics;
 using System.IO;
@@ -46,7 +47,7 @@ internal sealed class BitLockerService(SysprepPaths paths, IWindowsProcessRunner
         var process = await processes.RunAsync(CreateStartInfo(mountPoint, StatusScript));
         if (process.ExitCode != 0 || !string.IsNullOrWhiteSpace(process.ErrorOutput))
         {
-            return new(CheckState.Unknown, $"BitLocker の状態を取得できませんでした（終了コード: 0x{process.ExitCode:X8}）。Windows の暗号化設定を確認し、再チェックしてください。");
+            return new(CheckState.Unknown, Strings.Format(Strings.BitLockerExitError, process.ExitCode));
         }
 
         try
@@ -70,13 +71,13 @@ internal sealed class BitLockerService(SysprepPaths paths, IWindowsProcessRunner
         var mountPoint = Path.GetPathRoot(paths.SystemDirectory)?.TrimEnd('\\', '/');
         if (string.IsNullOrEmpty(mountPoint))
         {
-            throw new InvalidOperationException("Windows のボリュームを特定できませんでした。");
+            throw new InvalidOperationException(Strings.OsVolumeUnknown);
         }
 
         var process = await processes.RunAsync(CreateStartInfo(mountPoint, DisableScript));
         if (process.ExitCode != 0 || !string.IsNullOrWhiteSpace(process.ErrorOutput))
         {
-            throw new InvalidOperationException($"BitLocker の暗号化解除を開始できませんでした（終了コード: 0x{process.ExitCode:X8}）。");
+            throw new InvalidOperationException(Strings.Format(Strings.BitLockerDisableExitError, process.ExitCode));
         }
     }
 
@@ -109,17 +110,17 @@ internal sealed class BitLockerService(SysprepPaths paths, IWindowsProcessRunner
 
         if (string.Equals(volumeStatus, "DecryptionInProgress", StringComparison.OrdinalIgnoreCase))
         {
-            return new(CheckState.NeedsAction, $"Windows のボリュームを復号しています（復号進捗 {100 - encryptionPercentage.Value}%）。",
+            return new(CheckState.NeedsAction, Strings.Format(Strings.DecryptionProgress, 100 - encryptionPercentage.Value),
                 Progress: 100 - encryptionPercentage.Value);
         }
 
         return string.Equals(volumeStatus, "FullyDecrypted", StringComparison.OrdinalIgnoreCase) && encryptionPercentage == 0
             ? new(CheckState.Confirmed)
-            : new(CheckState.NeedsAction, $"Windows のボリュームが完全に復号されていません（{volumeStatus}、暗号化率 {encryptionPercentage}%）。BitLocker またはデバイスの暗号化を解除し、復号完了後に再チェックしてください。");
+            : new(CheckState.NeedsAction, Strings.Format(Strings.VolumeEncrypted, volumeStatus, encryptionPercentage));
     }
 
     private static CheckResult Unknown() => new(CheckState.Unknown,
-        "BitLocker の状態を確認できませんでした。Windows の暗号化設定を確認し、再チェックしてください。");
+        Strings.BitLockerUnknown);
 
     private sealed record VolumeInfo(string? MountPoint, string? VolumeStatus, int? EncryptionPercentage);
 }

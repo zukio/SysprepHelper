@@ -1,3 +1,4 @@
+using SysprepHelper.Resources;
 using System;
 using Microsoft.Win32;
 using SysprepHelper.Models;
@@ -54,7 +55,7 @@ internal sealed class StoreAutoUpdateService : IStoreAutoUpdateService
     internal static CheckResult Evaluate(object? value) => value switch
     {
         Disabled => new(CheckState.Confirmed),
-        null => new(CheckState.NeedsAction, "自動更新を無効にするポリシーが未設定です。「無効化」を選択してください。"),
-        _ => new(CheckState.NeedsAction, "自動更新を無効にするポリシーが適用されていません。「無効化」を選択してください。")
+        null => new(CheckState.NeedsAction, Strings.StorePolicyMissing),
+        _ => new(CheckState.NeedsAction, Strings.StorePolicyNotApplied)
     };
 }

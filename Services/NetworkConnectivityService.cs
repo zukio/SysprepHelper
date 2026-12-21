@@ -1,3 +1,4 @@
+using SysprepHelper.Resources;
 using System;
 using System.Diagnostics;
 using SysprepHelper.Models;
@@ -29,6 +30,6 @@ internal sealed class NetworkConnectivityService : INetworkConnectivityService
     }
 
     internal static CheckResult Evaluate(int connectivity) => (connectivity & (Ipv4Internet | Ipv6Internet)) != 0
-        ? new(CheckState.NeedsAction, "インターネットに接続しています。「接続設定」で有線 LAN・Wi-Fi の状態を確認し、切断後に再チェックしてください。")
+        ? new(CheckState.NeedsAction, Strings.InternetConnected)
         : new(CheckState.Confirmed);
 }

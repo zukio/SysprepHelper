@@ -1,5 +1,6 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:res="clr-namespace:SysprepHelper.Resources"
                     xmlns:sys="clr-namespace:System;assembly=mscorlib"
                     xmlns:models="clr-namespace:SysprepHelper.Models"
                     xmlns:views="clr-namespace:SysprepHelper.Views">
@@ -233,25 +234,25 @@
         <Setter Property="Stretch" Value="Uniform" />
         <Setter Property="Fill" Value="{StaticResource SecondaryTextBrush}" />
         <Setter Property="Data" Value="{views:SvgPath assets/icons/unknown.svg, PreserveViewBox=True}" />
-        <Setter Property="AutomationProperties.Name" Value="確認不能" />
+        <Setter Property="AutomationProperties.Name" Value="{x:Static res:Strings.CheckUnknown}" />
         <Style.Triggers>
             <DataTrigger Binding="{Binding Result.State}" Value="{x:Static models:CheckState.Confirmed}">
                 <Setter Property="Data" Value="{views:SvgPath assets/icons/ok.svg, PreserveViewBox=True}" />
                 <Setter Property="Fill" Value="{StaticResource ConfirmedBrush}" />
-                <Setter Property="AutomationProperties.Name" Value="確認済み" />
+                <Setter Property="AutomationProperties.Name" Value="{x:Static res:Strings.CheckConfirmed}" />
             </DataTrigger>
             <DataTrigger Binding="{Binding Result.State}" Value="{x:Static models:CheckState.NeedsAction}">
                 <Setter Property="Data" Value="{views:SvgPath assets/icons/break.svg, PreserveViewBox=True}" />
                 <Setter Property="Fill" Value="{StaticResource WarningBrush}" />
-                <Setter Property="AutomationProperties.Name" Value="要対応" />
+                <Setter Property="AutomationProperties.Name" Value="{x:Static res:Strings.CheckNeedsAction}" />
             </DataTrigger>
             <DataTrigger Binding="{Binding Result.State}" Value="{x:Static models:CheckState.Notice}">
                 <Setter Property="Data" Value="{views:SvgPath assets/icons/info.svg, PreserveViewBox=True}" />
                 <Setter Property="Fill" Value="{StaticResource PrimaryBrush}" />
-                <Setter Property="AutomationProperties.Name" Value="通知" />
+                <Setter Property="AutomationProperties.Name" Value="{x:Static res:Strings.CheckNotice}" />
             </DataTrigger>
             <DataTrigger Binding="{Binding Result.State}" Value="{x:Static models:CheckState.NotChecked}">
-                <Setter Property="AutomationProperties.Name" Value="未検索" />
+                <Setter Property="AutomationProperties.Name" Value="{x:Static res:Strings.CheckNotSearched}" />
             </DataTrigger>
         </Style.Triggers>
     </Style>
@@ -364,12 +365,12 @@
         </Style.Triggers>
     </Style>
     <Style x:Key="LogToggle" TargetType="{x:Type ToggleButton}" BasedOn="{StaticResource ActionButton}">
-        <Setter Property="Content" Value="実行ログを表示" />
+        <Setter Property="Content" Value="{x:Static res:Strings.ShowLog}" />
         <Setter Property="HorizontalAlignment" Value="Left" />
         <Setter Property="MinWidth" Value="180" />
         <Style.Triggers>
             <Trigger Property="IsChecked" Value="True">
-                <Setter Property="Content" Value="実行ログを閉じる" />
+                <Setter Property="Content" Value="{x:Static res:Strings.HideLog}" />
             </Trigger>
             <DataTrigger Binding="{Binding CanReviewRemoval}" Value="True">
                 <Setter Property="HorizontalAlignment" Value="Stretch" />
@@ -411,15 +412,15 @@
         <Setter Property="MinWidth" Value="108" />
     </Style>
     <Style x:Key="RunButton" TargetType="{x:Type Button}" BasedOn="{StaticResource PrimaryButton}">
-        <Setter Property="Content" Value="Sysprep 実行" />
+        <Setter Property="Content" Value="{x:Static res:Strings.RunSysprep}" />
         <Setter Property="MinWidth" Value="138" />
         <Setter Property="Margin" Value="{StaticResource SecondaryActionMargin}" />
         <Style.Triggers>
             <DataTrigger Binding="{Binding HasResult}" Value="True">
-                <Setter Property="Content" Value="Sysprep 再実行" />
+                <Setter Property="Content" Value="{x:Static res:Strings.RerunSysprep}" />
             </DataTrigger>
             <DataTrigger Binding="{Binding Operation}" Value="{x:Static models:WorkflowOperation.RunningSysprep}">
-                <Setter Property="Content" Value="Sysprep 実行中" />
+                <Setter Property="Content" Value="{x:Static res:Strings.SysprepRunning}" />
             </DataTrigger>
         </Style.Triggers>
     </Style>

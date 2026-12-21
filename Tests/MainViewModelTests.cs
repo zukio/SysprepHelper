@@ -6,7 +6,7 @@ using Xunit;
 
 namespace SysprepHelper.Tests;
 
-public sealed class MainViewModelTests
+public sealed partial class MainViewModelTests
 {
     private static readonly AppxPackage Sample = new("Sample", "Sample_1.0.0.0_x64__sample");
 

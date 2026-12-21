@@ -1,3 +1,4 @@
+using SysprepHelper.Resources;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -50,33 +51,33 @@ internal sealed class WindowsUpdateService(ILogger<WindowsUpdateService> logger)
         if (cbsRebootPending == true) causes.Add("Component Based Servicing (RebootPending)");
         if (updateRebootRequired == true) causes.Add("Windows Update (RebootRequired)");
         var renameNotice = pendingFileRename == true
-            ? "ファイル名変更・削除の再起動待ちがあります（PendingFileRenameOperations）。" : null;
+            ? Strings.FileRenamePending : null;
         if (busy == true || causes.Count > 0)
         {
             var detail = new List<string>();
-            if (busy == true) detail.Add("更新処理中です。「更新設定」で状況を確認し、処理完了後に再チェックしてください。");
-            if (causes.Count > 0) detail.Add($"再起動が必要です（{string.Join("、", causes)}）。再起動後に再チェックしてください。");
+            if (busy == true) detail.Add(Strings.UpdateBusy);
+            if (causes.Count > 0) detail.Add(Strings.Format(Strings.RestartRequired, string.Join(Strings.ListSeparator, causes)));
             if (renameNotice is not null) detail.Add(renameNotice);
             return new(CheckState.NeedsAction, string.Join(Environment.NewLine, detail));
         }
 
         var unknown = new List<string>();
-        if (busy is null) unknown.Add("更新処理状況");
+        if (busy is null) unknown.Add(Strings.UpdateProcessing);
         if (rebootRequired is null) unknown.Add("Windows Update Agent");
         if (cbsRebootPending is null) unknown.Add("CBS RebootPending");
         if (updateRebootRequired is null) unknown.Add("Windows Update RebootRequired");
         if (pendingFileRename is null) unknown.Add(PendingFileRename);
         if (unknown.Count > 0)
         {
-            var detail = $"Windows Update の処理状況または再起動要求を取得できませんでした（{string.Join("、", unknown)}）。再チェックしてください。";
-            if (renameNotice is not null) detail += Environment.NewLine + renameNotice + " 再起動を推奨します。";
+            var detail = Strings.Format(Strings.UpdateUnknown, string.Join(Strings.ListSeparator, unknown));
+            if (renameNotice is not null) detail += Environment.NewLine + renameNotice + Strings.RestartRecommended;
             return new(CheckState.Unknown, detail);
         }
 
         var optionalNotice = pendingUpdates > 0
-            ? $"未適用の更新プログラムがあります（ローカル情報で {pendingUpdates} 件）。必要に応じて「更新設定」で確認してください。" : null;
+            ? Strings.Format(Strings.PendingUpdates, pendingUpdates) : null;
         var notices = new List<string>();
-        if (renameNotice is not null) notices.Add(renameNotice + " 再起動を推奨します。");
+        if (renameNotice is not null) notices.Add(renameNotice + Strings.RestartRecommended);
         if (optionalNotice is not null) notices.Add(optionalNotice);
         return notices.Count == 0 ? new(CheckState.Confirmed)
             : new(CheckState.Notice, string.Join(Environment.NewLine, notices), OptionalNotice: optionalNotice);

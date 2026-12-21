@@ -78,6 +78,18 @@ dotnet run --project .\SysprepHelper.csproj
 - 管理者権限で実行
 - USB メモリなどから直接実行できる Self-contained 配布を想定
 
+表示言語は Windows の表示言語に従います。日本語環境では日本語、それ以外では英語を使用します。
+Debug ビルドでは起動引数 `--lang` で表示言語を指定できます。
+
+```powershell
+dotnet run --project .\SysprepHelper.csproj -- --lang ja-JP
+dotnet run --project .\SysprepHelper.csproj -- --lang en-US
+dotnet run --project .\SysprepHelper.csproj -- --lang zh-CN
+dotnet run --project .\SysprepHelper.csproj -- --lang ko-KR
+```
+
+中国語・韓国語の指定では英語にフォールバックします。
+
 ### テスト
 
 ```powershell

@@ -1,0 +1,535 @@
+<?xml version='1.0' encoding='utf-8'?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms</value>
+  </resheader>
+  <data name="AppTitle" xml:space="preserve">
+    <value>SysprepHelper</value>
+  </data>
+  <data name="Yes" xml:space="preserve">
+    <value>はい</value>
+  </data>
+  <data name="No" xml:space="preserve">
+    <value>いいえ</value>
+  </data>
+  <data name="AppxLogDetail" xml:space="preserve">
+    <value>Appx プロビジョニング不整合: {0}</value>
+  </data>
+  <data name="BackupConfirmed" xml:space="preserve">
+    <value>バックアップイメージを保存済み</value>
+  </data>
+  <data name="BitLocker" xml:space="preserve">
+    <value>BitLocker・デバイスの暗号化</value>
+  </data>
+  <data name="BitLockerDisableExitError" xml:space="preserve">
+    <value>BitLocker の暗号化解除を開始できませんでした（終了コード: 0x{0:X8}）。</value>
+  </data>
+  <data name="BitLockerExitError" xml:space="preserve">
+    <value>BitLocker の状態を取得できませんでした（終了コード: 0x{0:X8}）。Windows の暗号化設定を確認し、再チェックしてください。</value>
+  </data>
+  <data name="BitLockerProgressFailed" xml:space="preserve">
+    <value>BitLocker の復号進捗を取得できませんでした。再チェックしてください。</value>
+  </data>
+  <data name="BitLockerReadFailed" xml:space="preserve">
+    <value>BitLocker の状態を取得できませんでした。Windows の暗号化設定を確認し、再チェックしてください。</value>
+  </data>
+  <data name="BitLockerRecheck" xml:space="preserve">
+    <value>BitLocker の状態を確認できませんでした。再チェックしてください。</value>
+  </data>
+  <data name="BitLockerUnknown" xml:space="preserve">
+    <value>BitLocker の状態を確認できませんでした。Windows の暗号化設定を確認し、再チェックしてください。</value>
+  </data>
+  <data name="Cancel" xml:space="preserve">
+    <value>キャンセル</value>
+  </data>
+  <data name="CauseNotIdentified" xml:space="preserve">
+    <value>{0}今回の実行ログから原因パッケージを特定できませんでした。</value>
+  </data>
+  <data name="CausePackage" xml:space="preserve">
+    <value>原因パッケージ</value>
+  </data>
+  <data name="CheckBitLockerTitle" xml:space="preserve">
+    <value>BitLocker・デバイスの暗号化を解除する</value>
+  </data>
+  <data name="CheckConfirmed" xml:space="preserve">
+    <value>確認済み</value>
+  </data>
+  <data name="CheckEfsTitle" xml:space="preserve">
+    <value>EFS 暗号化ファイルの確認</value>
+  </data>
+  <data name="CheckNeedsAction" xml:space="preserve">
+    <value>要対応</value>
+  </data>
+  <data name="CheckNetworkTitle" xml:space="preserve">
+    <value>インターネットから切断する</value>
+  </data>
+  <data name="CheckNotSearched" xml:space="preserve">
+    <value>未検索</value>
+  </data>
+  <data name="CheckNotice" xml:space="preserve">
+    <value>通知</value>
+  </data>
+  <data name="CheckRecycleBinTitle" xml:space="preserve">
+    <value>ゴミ箱を確認する</value>
+  </data>
+  <data name="CheckStoreTitle" xml:space="preserve">
+    <value>Store アプリの自動更新を無効化する</value>
+  </data>
+  <data name="CheckUnknown" xml:space="preserve">
+    <value>確認不能</value>
+  </data>
+  <data name="CheckUpdateTitle" xml:space="preserve">
+    <value>Windows Update を完了する</value>
+  </data>
+  <data name="Checking" xml:space="preserve">
+    <value>確認中…</value>
+  </data>
+  <data name="CheckingReadiness" xml:space="preserve">
+    <value>事前チェックを実行しています。</value>
+  </data>
+  <data name="ChecklistTitle" xml:space="preserve">
+    <value>Sysprep チェックリスト</value>
+  </data>
+  <data name="CleanupStaleFailed" xml:space="preserve">
+    <value>生成済みの応答ファイルを削除できませんでした。{0} を確認してください。</value>
+  </data>
+  <data name="CleanupStaleUnknown" xml:space="preserve">
+    <value>生成済みの応答ファイルを確認できませんでした。使用中のアプリを閉じてから {0} を確認してください。</value>
+  </data>
+  <data name="ClearPolicy" xml:space="preserve">
+    <value>設定解除</value>
+  </data>
+  <data name="ClearStoreFailed" xml:space="preserve">
+    <value>Store の自動更新設定を解除できませんでした。管理者権限とポリシーを確認してください。</value>
+  </data>
+  <data name="ConfirmBackup" xml:space="preserve">
+    <value>バックアップイメージの保存を確認してください。</value>
+  </data>
+  <data name="ConfirmCredentials" xml:space="preserve">
+    <value>{0}
+
+入力したユーザー名とパスワードで Sysprep を実行しますか？</value>
+  </data>
+  <data name="ConfirmCredentialsTitle" xml:space="preserve">
+    <value>展開先の認証情報の確認</value>
+  </data>
+  <data name="ConfirmDecryption" xml:space="preserve">
+    <value>Windows がインストールされている OS ボリュームの BitLocker・デバイスの暗号化を解除します。完全な復号が完了するまでお待ちください。
+
+暗号化解除を開始しますか？</value>
+  </data>
+  <data name="ConfirmDecryptionTitle" xml:space="preserve">
+    <value>暗号化解除の確認</value>
+  </data>
+  <data name="ConfirmPassword" xml:space="preserve">
+    <value>パスワード（再入力）</value>
+  </data>
+  <data name="ConfirmRemoval" xml:space="preserve">
+    <value>この完全名に一致する Appx の全ユーザー登録とプロビジョニングを削除しますか？</value>
+  </data>
+  <data name="CredentialTitle" xml:space="preserve">
+    <value>Sysprep の実行確認</value>
+  </data>
+  <data name="Decrypt" xml:space="preserve">
+    <value>暗号化解除</value>
+  </data>
+  <data name="DecryptStartFailed" xml:space="preserve">
+    <value>暗号化解除を開始できませんでした。Windows の BitLocker 設定を確認してください。</value>
+  </data>
+  <data name="DecryptionProgress" xml:space="preserve">
+    <value>Windows のボリュームを復号しています（復号進捗 {0}%）。</value>
+  </data>
+  <data name="DeleteAnswerManually" xml:space="preserve">
+    <value>生成した応答ファイルを手動で削除してください。{0}</value>
+  </data>
+  <data name="DeleteGeneratedFileWarning" xml:space="preserve">
+    <value> 生成したファイルを手動で削除してください。{0}</value>
+  </data>
+  <data name="DeploymentAccount" xml:space="preserve">
+    <value>展開先のローカルアカウント</value>
+  </data>
+  <data name="Disable" xml:space="preserve">
+    <value>無効化</value>
+  </data>
+  <data name="DisableStoreFailed" xml:space="preserve">
+    <value>Store の自動更新ポリシーを変更できませんでした。管理者権限とポリシーを確認してください。</value>
+  </data>
+  <data name="EditionUnknown" xml:space="preserve">
+    <value>Windows（エディション不明）</value>
+  </data>
+  <data name="EfsCheckFailed" xml:space="preserve">
+    <value>EFS 暗号化ファイルの状態を確認できませんでした。再検索してください。</value>
+  </data>
+  <data name="EfsDecryptRescan" xml:space="preserve">
+    <value>EFS 暗号化ファイルを解除し、再検索してください。</value>
+  </data>
+  <data name="EfsFiles" xml:space="preserve">
+    <value>EFS 暗号化ファイル</value>
+  </data>
+  <data name="EfsFound" xml:space="preserve">
+    <value>EFS 暗号化ファイル・フォルダーが {0} 件見つかりました。Sysprep 後にアクセスできなくなる可能性があります。暗号化したユーザーで確認・解除し、再検索してください。</value>
+  </data>
+  <data name="EfsIncomplete" xml:space="preserve">
+    <value>{0}検索結果は確認不能です。必要に応じて再検索してください。</value>
+  </data>
+  <data name="EfsNotSearched" xml:space="preserve">
+    <value>未検索（任意）。「検索」で確認できます。</value>
+  </data>
+  <data name="EfsPartial" xml:space="preserve">
+    <value>検索結果の一部を確認できませんでした。</value>
+  </data>
+  <data name="EfsPrevious" xml:space="preserve">
+    <value>{0}{1}前回の検索結果:{1}{2}</value>
+  </data>
+  <data name="EfsReadFailed" xml:space="preserve">
+    <value>EFS 暗号化ファイルの状態を取得できませんでした。再検索してください。</value>
+  </data>
+  <data name="EfsResultsUnknown" xml:space="preserve">
+    <value>EFS 暗号化ファイルの検索結果を確認できませんでした。アクセス権限を確認し、再検索してください。</value>
+  </data>
+  <data name="EfsSearching" xml:space="preserve">
+    <value>EFS 暗号化ファイルを検索しています。</value>
+  </data>
+  <data name="EfsSearchingOtherWork" xml:space="preserve">
+    <value>EFS 暗号化ファイルを検索しています。ほかの準備作業を進められます。</value>
+  </data>
+  <data name="EfsStopped" xml:space="preserve">
+    <value>EFS 暗号化ファイルの検索を中断しました。</value>
+  </data>
+  <data name="EfsStoppedUnknown" xml:space="preserve">
+    <value>EFS 暗号化ファイルの検索を中断しました。検索結果は確認不能です。</value>
+  </data>
+  <data name="EfsStopping" xml:space="preserve">
+    <value>EFS 暗号化ファイルの検索を中断しています。</value>
+  </data>
+  <data name="EfsTimeout" xml:space="preserve">
+    <value>EFS 暗号化ファイルの検索が制限時間に達しました。</value>
+  </data>
+  <data name="EmptyRecycleBin" xml:space="preserve">
+    <value>ゴミ箱を空にする</value>
+  </data>
+  <data name="EmptyRecycleBinFailed" xml:space="preserve">
+    <value>ゴミ箱を空にできませんでした。エクスプローラーでゴミ箱を確認してください。</value>
+  </data>
+  <data name="ExecutionLog" xml:space="preserve">
+    <value>実行ログ</value>
+  </data>
+  <data name="ExitCodeSuffix" xml:space="preserve">
+    <value>（終了コード: 0x{0:X8}）</value>
+  </data>
+  <data name="FileRenamePending" xml:space="preserve">
+    <value>ファイル名変更・削除の再起動待ちがあります（PendingFileRenameOperations）。</value>
+  </data>
+  <data name="GenerateAnswerFailed" xml:space="preserve">
+    <value>アプリと同じドライブに応答ファイルを生成できませんでした。{0}</value>
+  </data>
+  <data name="HexErrorSuffix" xml:space="preserve">
+    <value>（0x{0:X8}）</value>
+  </data>
+  <data name="HideLog" xml:space="preserve">
+    <value>実行ログを閉じる</value>
+  </data>
+  <data name="HistorySaveFailed" xml:space="preserve">
+    <value>{0}{1}アプリと同じドライブへのログ・履歴の保存に一部失敗しました。</value>
+  </data>
+  <data name="InternetConnected" xml:space="preserve">
+    <value>インターネットに接続しています。「接続設定」で有線 LAN・Wi-Fi の状態を確認し、切断後に再チェックしてください。</value>
+  </data>
+  <data name="InternetConnection" xml:space="preserve">
+    <value>インターネット接続</value>
+  </data>
+  <data name="Interrupt" xml:space="preserve">
+    <value>中断</value>
+  </data>
+  <data name="InventoryFailed" xml:space="preserve">
+    <value>状態取得に失敗しました</value>
+  </data>
+  <data name="ListSeparator" xml:space="preserve">
+    <value>、</value>
+  </data>
+  <data name="LoadingChecks" xml:space="preserve">
+    <value>チェック結果を取得しています。</value>
+  </data>
+  <data name="LoadingSystem" xml:space="preserve">
+    <value>システム情報を取得しています。</value>
+  </data>
+  <data name="LogReadIncomplete" xml:space="preserve">
+    <value>{0}一部の Sysprep ログを安全に抽出できませんでした。</value>
+  </data>
+  <data name="NetworkReadFailed" xml:space="preserve">
+    <value>Windows から接続状態を取得できませんでした。「接続設定」で状態を確認し、再チェックしてください。</value>
+  </data>
+  <data name="NetworkSettings" xml:space="preserve">
+    <value>接続設定</value>
+  </data>
+  <data name="OpenNetworkFailed" xml:space="preserve">
+    <value>接続設定を開けませんでした。Windows の設定から「ネットワークとインターネット」を開いてください。</value>
+  </data>
+  <data name="OpenUpdateFailed" xml:space="preserve">
+    <value>更新設定を開けませんでした。Windows の設定から「Windows Update」を開いてください。</value>
+  </data>
+  <data name="OsVolumeUnknown" xml:space="preserve">
+    <value>Windows のボリュームを特定できませんでした。</value>
+  </data>
+  <data name="PackageProblemRecurred" xml:space="preserve">
+    <value>{0}修復済みのパッケージで同じ問題が再発しました。</value>
+  </data>
+  <data name="Password" xml:space="preserve">
+    <value>パスワード</value>
+  </data>
+  <data name="PasswordCategories" xml:space="preserve">
+    <value>Windows の複雑さ要件では、大文字、小文字、数字、記号、その他の文字（漢字など）のうち3種類以上が必要です。</value>
+  </data>
+  <data name="PasswordComplexityUnknown" xml:space="preserve">
+    <value>Windows パスワードポリシーの複雑さ設定を取得できませんでした。</value>
+  </data>
+  <data name="PasswordMinLength" xml:space="preserve">
+    <value>Windows パスワードポリシーでは {0} 文字以上が必要です。</value>
+  </data>
+  <data name="PasswordMinUnknown" xml:space="preserve">
+    <value>Windows パスワードポリシーの最小文字数を取得できませんでした。</value>
+  </data>
+  <data name="PasswordMismatch" xml:space="preserve">
+    <value>パスワードが一致しません。</value>
+  </data>
+  <data name="PasswordPolicyFailed" xml:space="preserve">
+    <value>Windows パスワードポリシーを取得できませんでした。管理者権限と Windows の設定を確認してください。</value>
+  </data>
+  <data name="PasswordUserName" xml:space="preserve">
+    <value>Windows の複雑さ要件では、パスワードにユーザー名を含めることはできません。</value>
+  </data>
+  <data name="PendingUpdates" xml:space="preserve">
+    <value>未適用の更新プログラムがあります（ローカル情報で {0} 件）。必要に応じて「更新設定」で確認してください。</value>
+  </data>
+  <data name="PolicyExportFailed" xml:space="preserve">
+    <value>ポリシーのエクスポートに失敗しました（終了コード: 0x{0:X8}）。</value>
+  </data>
+  <data name="PolicySettingsMissing" xml:space="preserve">
+    <value>ポリシーのエクスポート結果に必要な設定項目がありませんでした。</value>
+  </data>
+  <data name="PowerShellRemovalFailed" xml:space="preserve">
+    <value>PowerShell の削除結果を確認できませんでした（0x{0:X8}）。</value>
+  </data>
+  <data name="PreRunCheckFailed" xml:space="preserve">
+    <value>実行直前の状態を確認できませんでした。「再チェック」を選択してください。</value>
+  </data>
+  <data name="PrepareAll" xml:space="preserve">
+    <value>すべての準備が完了すると実行できます。</value>
+  </data>
+  <data name="ProvisioningRemoved" xml:space="preserve">
+    <value>解除済み</value>
+  </data>
+  <data name="ReadinessFailed" xml:space="preserve">
+    <value>状態を確認できませんでした。「再チェック」を選択してください。</value>
+  </data>
+  <data name="ReadyRerun" xml:space="preserve">
+    <value>Sysprep を再実行できます。</value>
+  </data>
+  <data name="ReadyRun" xml:space="preserve">
+    <value>Sysprep を実行できます。</value>
+  </data>
+  <data name="Recheck" xml:space="preserve">
+    <value>再チェック</value>
+  </data>
+  <data name="RecycleBin" xml:space="preserve">
+    <value>ゴミ箱</value>
+  </data>
+  <data name="RecycleBinCount" xml:space="preserve">
+    <value>ゴミ箱に {0} 件の項目があります。</value>
+  </data>
+  <data name="RecycleBinRecheck" xml:space="preserve">
+    <value>ゴミ箱の状態を確認できませんでした。再チェックしてください。</value>
+  </data>
+  <data name="RecycleBinUserDifferent" xml:space="preserve">
+    <value>サインイン中のユーザーと実行ユーザーが異なります。サインイン中のユーザーでエクスプローラーからゴミ箱を確認してください。</value>
+  </data>
+  <data name="RecycleBinUserUnknown" xml:space="preserve">
+    <value>サインイン中のユーザーと実行ユーザーを照合できませんでした。エクスプローラーでゴミ箱を確認してください。</value>
+  </data>
+  <data name="RegistrationRemoved" xml:space="preserve">
+    <value>削除済み</value>
+  </data>
+  <data name="RemovalAdvice" xml:space="preserve">
+    <value>対処　必要に応じて対象の Appx パッケージを削除してください。</value>
+  </data>
+  <data name="RemovalFullName" xml:space="preserve">
+    <value>削除対象パッケージの完全名</value>
+  </data>
+  <data name="RemovalReport" xml:space="preserve">
+    <value>全ユーザーの登録: {0}{1}プロビジョニング: {2}</value>
+  </data>
+  <data name="RemovalResultUnavailable" xml:space="preserve">
+    <value>対象パッケージの削除結果を確認できませんでした。</value>
+  </data>
+  <data name="RemovalTargetUnknown" xml:space="preserve">
+    <value>今回の実行ログで特定した削除対象を確認できませんでした。</value>
+  </data>
+  <data name="RemoveFailed" xml:space="preserve">
+    <value>操作に失敗しました</value>
+  </data>
+  <data name="RemovePackage" xml:space="preserve">
+    <value>パッケージを削除</value>
+  </data>
+  <data name="RerunSysprep" xml:space="preserve">
+    <value>Sysprep 再実行</value>
+  </data>
+  <data name="RestartRecommended" xml:space="preserve">
+    <value> 再起動を推奨します。</value>
+  </data>
+  <data name="RestartRequired" xml:space="preserve">
+    <value>再起動が必要です（{0}）。再起動後に再チェックしてください。</value>
+  </data>
+  <data name="ResultNoTarget" xml:space="preserve">
+    <value>削除対象なし</value>
+  </data>
+  <data name="ResultRepairFailed" xml:space="preserve">
+    <value>パッケージの修復に失敗しました</value>
+  </data>
+  <data name="ResultRepaired" xml:space="preserve">
+    <value>パッケージを修復しました</value>
+  </data>
+  <data name="ResultRepairing" xml:space="preserve">
+    <value>パッケージを修復しています</value>
+  </data>
+  <data name="ResultRunning" xml:space="preserve">
+    <value>Sysprep を実行しています</value>
+  </data>
+  <data name="ResultSysprepFailed" xml:space="preserve">
+    <value>Sysprep に失敗しました</value>
+  </data>
+  <data name="ResultSysprepSucceeded" xml:space="preserve">
+    <value>Sysprep が完了しました</value>
+  </data>
+  <data name="ReviewFullName" xml:space="preserve">
+    <value>削除する場合は、対象パッケージの完全名を確認してください。</value>
+  </data>
+  <data name="ReviewRemoval" xml:space="preserve">
+    <value>削除内容を確認</value>
+  </data>
+  <data name="Run" xml:space="preserve">
+    <value>実行</value>
+  </data>
+  <data name="RunSysprep" xml:space="preserve">
+    <value>Sysprep 実行</value>
+  </data>
+  <data name="Search" xml:space="preserve">
+    <value>検索</value>
+  </data>
+  <data name="SessionUserDifferent" xml:space="preserve">
+    <value>現在のユーザー名「{0}」と、展開先のユーザー名「{1}」が異なります。</value>
+  </data>
+  <data name="SessionUserUnknown" xml:space="preserve">
+    <value>現在 Windows にサインインしているユーザーを確認できませんでした。</value>
+  </data>
+  <data name="ShowLog" xml:space="preserve">
+    <value>実行ログを表示</value>
+  </data>
+  <data name="ShutdownNotice" xml:space="preserve">
+    <value>Sysprep が完了すると PC は自動的にシャットダウンします。シャットダウン後は Windows を再起動せず、イメージをバックアップしてください。</value>
+  </data>
+  <data name="StoreAutoUpdate" xml:space="preserve">
+    <value>Store 自動更新</value>
+  </data>
+  <data name="StorePolicyMissing" xml:space="preserve">
+    <value>自動更新を無効にするポリシーが未設定です。「無効化」を選択してください。</value>
+  </data>
+  <data name="StorePolicyNotApplied" xml:space="preserve">
+    <value>自動更新を無効にするポリシーが適用されていません。「無効化」を選択してください。</value>
+  </data>
+  <data name="StoreReadFailed" xml:space="preserve">
+    <value>Store の自動更新ポリシーを読み取れませんでした。再チェックしてください。</value>
+  </data>
+  <data name="SysprepAppxFailure" xml:space="preserve">
+    <value>今回の Sysprep ログから Appx パッケージの不整合を検出しました。</value>
+  </data>
+  <data name="SysprepExitCode" xml:space="preserve">
+    <value>Sysprep 終了コード: {0}</value>
+  </data>
+  <data name="SysprepExitFailure" xml:space="preserve">
+    <value>Sysprep がエラーで終了しました（終了コード: {0}）。</value>
+  </data>
+  <data name="SysprepLogErrorCode" xml:space="preserve">
+    <value>{0}Sysprep ログ内エラーコード: {1}</value>
+  </data>
+  <data name="SysprepLogFailure" xml:space="preserve">
+    <value>今回の Sysprep ログから実行失敗を検出しました。</value>
+  </data>
+  <data name="SysprepRequested" xml:space="preserve">
+    <value>Sysprep の起動を要求しました。</value>
+  </data>
+  <data name="SysprepResultUnavailable" xml:space="preserve">
+    <value>Sysprep の実行結果を取得できませんでした。</value>
+  </data>
+  <data name="SysprepRunning" xml:space="preserve">
+    <value>Sysprep 実行中</value>
+  </data>
+  <data name="SysprepStartUnknown" xml:space="preserve">
+    <value>Sysprep の起動または終了結果を確認できませんでした。</value>
+  </data>
+  <data name="SysprepSuccess" xml:space="preserve">
+    <value>Sysprep が完了しました。シャットダウン後は WinPE からバックアップしてください。</value>
+  </data>
+  <data name="SystemDescription" xml:space="preserve">
+    <value>{0} {1}（ビルド {2}）</value>
+  </data>
+  <data name="SystemInfo" xml:space="preserve">
+    <value>システム情報</value>
+  </data>
+  <data name="SystemInfoFailed" xml:space="preserve">
+    <value>システム情報を取得できませんでした。</value>
+  </data>
+  <data name="TargetNotFound" xml:space="preserve">
+    <value>対象なし</value>
+  </data>
+  <data name="TargetRemains" xml:space="preserve">
+    <value>対象が残っています</value>
+  </data>
+  <data name="TemplateUnreadable" xml:space="preserve">
+    <value>unattend.template.xml を読み取れません。アプリと同じフォルダーにある、認証情報が空欄のテンプレートを確認してください。</value>
+  </data>
+  <data name="UnknownRemovalResult" xml:space="preserve">
+    <value>結果を確認できませんでした</value>
+  </data>
+  <data name="UpdateBusy" xml:space="preserve">
+    <value>更新処理中です。「更新設定」で状況を確認し、処理完了後に再チェックしてください。</value>
+  </data>
+  <data name="UpdateProcessing" xml:space="preserve">
+    <value>更新処理状況</value>
+  </data>
+  <data name="UpdateReadFailed" xml:space="preserve">
+    <value>Windows Update の状態を取得できませんでした。「更新設定」で確認し、再チェックしてください。</value>
+  </data>
+  <data name="UpdateSettings" xml:space="preserve">
+    <value>更新設定</value>
+  </data>
+  <data name="UpdateUnknown" xml:space="preserve">
+    <value>Windows Update の処理状況または再起動要求を取得できませんでした（{0}）。再チェックしてください。</value>
+  </data>
+  <data name="UserName" xml:space="preserve">
+    <value>ユーザー名</value>
+  </data>
+  <data name="VerifyFailed" xml:space="preserve">
+    <value>操作後の確認に失敗しました</value>
+  </data>
+  <data name="VersionUnknown" xml:space="preserve">
+    <value>バージョン不明</value>
+  </data>
+  <data name="VolumeEncrypted" xml:space="preserve">
+    <value>Windows のボリュームが完全に復号されていません（{0}、暗号化率 {1}%）。BitLocker またはデバイスの暗号化を解除し、復号完了後に再チェックしてください。</value>
+  </data>
+  <data name="WaitingRemoval" xml:space="preserve">
+    <value>対象パッケージの削除結果を確認しています。</value>
+  </data>
+  <data name="WaitingSysprep" xml:space="preserve">
+    <value>Sysprep の実行結果を待っています。</value>
+  </data>
+</root>

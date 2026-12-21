@@ -1,3 +1,4 @@
+using SysprepHelper.Resources;
 using System;
 using System.Diagnostics;
 using System.Text;
@@ -86,14 +87,14 @@ internal sealed class AppxRepairService(
         {
             logger.LogWarning(error, "Appx repair process could not be started or observed (0x{ErrorCode:X8}).",
                 error.HResult);
-            return new(false, $"PowerShell の削除結果を確認できませんでした（0x{error.HResult:X8}）。",
+            return new(false, Strings.Format(Strings.PowerShellRemovalFailed, error.HResult),
                 RepairMethod: Method);
         }
 
-        var registered = ReadOutcome(result.Output, "REGISTERED:", "削除済み");
-        var provisioned = ReadOutcome(result.Output, "PROVISIONED:", "解除済み");
+        var registered = ReadOutcome(result.Output, "REGISTERED:", Strings.RegistrationRemoved);
+        var provisioned = ReadOutcome(result.Output, "PROVISIONED:", Strings.ProvisioningRemoved);
         return new(result.ExitCode == 0 && registered.Verified && provisioned.Verified,
-            $"全ユーザーの登録: {registered.Message}{Environment.NewLine}プロビジョニング: {provisioned.Message}",
+            Strings.Format(Strings.RemovalReport, registered.Message, Environment.NewLine, provisioned.Message),
             TargetFound: registered.Status != "NOT_FOUND" || provisioned.Status != "NOT_FOUND",
             RepairMethod: Method);
     }
@@ -106,18 +107,18 @@ internal sealed class AppxRepairService(
         var status = parts[0];
         var message = status switch
         {
-            "NOT_FOUND" => "対象なし",
+            "NOT_FOUND" => Strings.TargetNotFound,
             "REMOVED" => completed,
-            "INVENTORY_FAILED" => "状態取得に失敗しました",
-            "REMOVE_FAILED" => "操作に失敗しました",
-            "VERIFY_FAILED" => "操作後の確認に失敗しました",
-            "REMAINS" => "対象が残っています",
-            _ => "結果を確認できませんでした"
+            "INVENTORY_FAILED" => Strings.InventoryFailed,
+            "REMOVE_FAILED" => Strings.RemoveFailed,
+            "VERIFY_FAILED" => Strings.VerifyFailed,
+            "REMAINS" => Strings.TargetRemains,
+            _ => Strings.UnknownRemovalResult
         };
         if (parts.Length == 2 && parts[1].Length == 8 && uint.TryParse(parts[1],
             System.Globalization.NumberStyles.AllowHexSpecifier, System.Globalization.CultureInfo.InvariantCulture, out var code))
         {
-            message += $"（0x{code:X8}）";
+            message += Strings.Format(Strings.HexErrorSuffix, code);
         }
 
         return (status, status is "NOT_FOUND" or "REMOVED", message);

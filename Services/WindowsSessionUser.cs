@@ -1,3 +1,4 @@
+using SysprepHelper.Resources;
 using System;
 using System.Runtime.InteropServices;
 using System.Security.Principal;
@@ -45,12 +46,12 @@ internal static class WindowsSessionUser
     {
         if (string.IsNullOrWhiteSpace(currentUserName))
         {
-            return "現在 Windows にサインインしているユーザーを確認できませんでした。";
+            return Strings.SessionUserUnknown;
         }
 
         return string.Equals(userName, currentUserName, StringComparison.OrdinalIgnoreCase)
             ? null
-            : $"現在のユーザー名「{currentUserName}」と、展開先のユーザー名「{userName}」が異なります。";
+            : Strings.Format(Strings.SessionUserDifferent, currentUserName, userName);
     }
 
     [DllImport("wtsapi32.dll", ExactSpelling = true, SetLastError = true)]
