@@ -1,3 +1,4 @@
+using SysprepHelper.Resources;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -25,7 +26,7 @@ internal partial class MainViewModel(
 	[NotifyPropertyChangedFor(nameof(CheckRows), nameof(StatusMessage))]
 	[NotifyCanExecuteChangedFor(nameof(RunCommand), nameof(DisableStoreUpdatesCommand), nameof(ClearStoreUpdatePolicyCommand),
 			nameof(DisableBitLockerCommand), nameof(EmptyRecycleBinCommand))]
-	private ReadinessSnapshot _readiness = Unavailable("チェック結果を取得しています。", "システム情報を取得しています。");
+	private ReadinessSnapshot _readiness = Unavailable(Strings.LoadingChecks, Strings.LoadingSystem);
 
 	[ObservableProperty]
 	[NotifyPropertyChangedFor(nameof(StatusMessage))]
@@ -80,33 +81,33 @@ internal partial class MainViewModel(
 	[
 		BitLockerCheckRow,
 		StoreCheckRow,
-		new("Windows Update を完了する", Readiness.WindowsUpdate, Readiness.WindowsUpdate.AllowsExecution,
-				"更新設定", OpenUpdateSettingsCommand),
-		new("インターネットから切断する", Readiness.Network,
-				Readiness.Network.State == CheckState.Confirmed, "接続設定", OpenNetworkSettingsCommand),
-		new("EFS 暗号化ファイルの確認", Readiness.Efs, Readiness.Efs.State == CheckState.Confirmed,
-				IsSearchingEfs ? "中断" : "検索", IsSearchingEfs ? CancelEfsSearchCommand : SearchEfsCommand, IsRequired: false),
+		new(Strings.CheckUpdateTitle, Readiness.WindowsUpdate, Readiness.WindowsUpdate.AllowsExecution,
+				Strings.UpdateSettings, OpenUpdateSettingsCommand),
+		new(Strings.CheckNetworkTitle, Readiness.Network,
+				Readiness.Network.State == CheckState.Confirmed, Strings.NetworkSettings, OpenNetworkSettingsCommand),
+		new(Strings.CheckEfsTitle, Readiness.Efs, Readiness.Efs.State == CheckState.Confirmed,
+				IsSearchingEfs ? Strings.Interrupt : Strings.Search, IsSearchingEfs ? CancelEfsSearchCommand : SearchEfsCommand, IsRequired: false),
 		RecycleBinCheckRow
 	];
 
 	private CheckRow BitLockerCheckRow => Readiness.BitLocker.State == CheckState.NeedsAction && Readiness.BitLocker.Progress is null
-			? new("BitLocker・デバイスの暗号化を解除する", Readiness.BitLocker, false, "暗号化解除", DisableBitLockerCommand)
-			: new("BitLocker・デバイスの暗号化を解除する", Readiness.BitLocker, Readiness.BitLocker.State == CheckState.Confirmed);
+			? new(Strings.CheckBitLockerTitle, Readiness.BitLocker, false, Strings.Decrypt, DisableBitLockerCommand)
+			: new(Strings.CheckBitLockerTitle, Readiness.BitLocker, Readiness.BitLocker.State == CheckState.Confirmed);
 
 	private CheckRow RecycleBinCheckRow => Readiness.RecycleBin.State == CheckState.Notice
-			? new("ゴミ箱を確認する", Readiness.RecycleBin, false, "ゴミ箱を空にする", EmptyRecycleBinCommand, IsRequired: false)
-			: new("ゴミ箱を確認する", Readiness.RecycleBin, Readiness.RecycleBin.State == CheckState.Confirmed, IsRequired: false);
+			? new(Strings.CheckRecycleBinTitle, Readiness.RecycleBin, false, Strings.EmptyRecycleBin, EmptyRecycleBinCommand, IsRequired: false)
+			: new(Strings.CheckRecycleBinTitle, Readiness.RecycleBin, Readiness.RecycleBin.State == CheckState.Confirmed, IsRequired: false);
 
 	private CheckRow StoreCheckRow
 	{
 		get
 		{
-			const string title = "Store アプリの自動更新を無効化する";
+			var title = Strings.CheckStoreTitle;
 			var store = Readiness.Store;
 			return store.State switch
 			{
-				CheckState.NeedsAction => new(title, store, false, "無効化", DisableStoreUpdatesCommand),
-				CheckState.Confirmed => new(title, store, true, "設定解除", ClearStoreUpdatePolicyCommand),
+				CheckState.NeedsAction => new(title, store, false, Strings.Disable, DisableStoreUpdatesCommand),
+				CheckState.Confirmed => new(title, store, true, Strings.ClearPolicy, ClearStoreUpdatePolicyCommand),
 				_ => new(title, store, false)
 			};
 		}
@@ -120,34 +121,34 @@ internal partial class MainViewModel(
 
 	public string ResultTitle => Operation switch
 	{
-		WorkflowOperation.RunningSysprep => "Sysprep を実行しています",
-		WorkflowOperation.RemovingPackage => "パッケージを修復しています",
+		WorkflowOperation.RunningSysprep => Strings.ResultRunning,
+		WorkflowOperation.RemovingPackage => Strings.ResultRepairing,
 		_ => Outcome switch
 		{
-			WorkflowOutcome.SysprepFailed => "Sysprep に失敗しました",
-			WorkflowOutcome.SysprepSucceeded => "Sysprep が完了しました",
-			WorkflowOutcome.PackageRemoved => "パッケージを修復しました",
-			WorkflowOutcome.PackageNotFound => "削除対象なし",
-			WorkflowOutcome.RepairFailed => "パッケージの修復に失敗しました",
+			WorkflowOutcome.SysprepFailed => Strings.ResultSysprepFailed,
+			WorkflowOutcome.SysprepSucceeded => Strings.ResultSysprepSucceeded,
+			WorkflowOutcome.PackageRemoved => Strings.ResultRepaired,
+			WorkflowOutcome.PackageNotFound => Strings.ResultNoTarget,
+			WorkflowOutcome.RepairFailed => Strings.ResultRepairFailed,
 			_ => ""
 		}
 	};
 
 	public string StatusMessage => Operation switch
 	{
-		WorkflowOperation.RunningSysprep => "Sysprep の実行結果を待っています。",
-		WorkflowOperation.RemovingPackage => "対象パッケージの削除結果を確認しています。",
-		WorkflowOperation.CheckingReadiness => "事前チェックを実行しています。",
+		WorkflowOperation.RunningSysprep => Strings.WaitingSysprep,
+		WorkflowOperation.RemovingPackage => Strings.WaitingRemoval,
+		WorkflowOperation.CheckingReadiness => Strings.CheckingReadiness,
 		_ when ReadinessActionError is { } error => error,
 		_ when AnswerCleanupWarning is { } warning => warning,
-		_ when IsSearchingEfs && _efsSearchCancellation?.IsCancellationRequested == true => "EFS 暗号化ファイルの検索を中断しています。",
-		_ when IsSearchingEfs => "EFS 暗号化ファイルを検索しています。ほかの準備作業を進められます。",
-		_ when _lastDetectedEfs is not null => "EFS 暗号化ファイルを解除し、再検索してください。",
-		_ when !ChecksConfirmed => "すべての準備が完了すると実行できます。",
-		_ when !BackupConfirmed => "バックアップイメージの保存を確認してください。",
-		_ when IsConfirmingRemoval => "削除する場合は、対象パッケージの完全名を確認してください。",
-		_ when HasResult => "Sysprep を再実行できます。",
-		_ => "Sysprep を実行できます。"
+		_ when IsSearchingEfs && _efsSearchCancellation?.IsCancellationRequested == true => Strings.EfsStopping,
+		_ when IsSearchingEfs => Strings.EfsSearchingOtherWork,
+		_ when _lastDetectedEfs is not null => Strings.EfsDecryptRescan,
+		_ when !ChecksConfirmed => Strings.PrepareAll,
+		_ when !BackupConfirmed => Strings.ConfirmBackup,
+		_ when IsConfirmingRemoval => Strings.ReviewFullName,
+		_ when HasResult => Strings.ReadyRerun,
+		_ => Strings.ReadyRun
 	};
 
 	private bool ChecksConfirmed => _lastDetectedEfs is null && CheckRows.All(row => !row.IsRequired || row.IsSatisfied);
@@ -176,25 +177,25 @@ internal partial class MainViewModel(
 	private Task DisableStoreUpdatesAsync() => CanDisableStoreUpdates()
 			? RefreshReadinessAsync(() => RunReadinessActionAsync(
 					readinessService.DisableStoreUpdatesAsync,
-					"Store の自動更新ポリシーを変更できませんでした。管理者権限とポリシーを確認してください。"))
+					Strings.DisableStoreFailed))
 			: Task.CompletedTask;
 
 	[RelayCommand(CanExecute = nameof(CanClearStoreUpdatePolicy))]
 	private Task ClearStoreUpdatePolicyAsync() => CanClearStoreUpdatePolicy()
 			? RefreshReadinessAsync(() => RunReadinessActionAsync(
 					readinessService.ClearStoreUpdatePolicyAsync,
-					"Store の自動更新設定を解除できませんでした。管理者権限とポリシーを確認してください。"))
+					Strings.ClearStoreFailed))
 			: Task.CompletedTask;
 
 	[RelayCommand(CanExecute = nameof(CanChangeReadiness))]
 	private Task OpenUpdateSettingsAsync() => RefreshReadinessAsync(() => RunReadinessActionAsync(
 			readinessService.OpenUpdateSettingsAsync,
-			"更新設定を開けませんでした。Windows の設定から「Windows Update」を開いてください。"));
+			Strings.OpenUpdateFailed));
 
 	[RelayCommand(CanExecute = nameof(CanChangeReadiness))]
 	private Task OpenNetworkSettingsAsync() => RefreshReadinessAsync(() => RunReadinessActionAsync(
 			readinessService.OpenNetworkSettingsAsync,
-			"接続設定を開けませんでした。Windows の設定から「ネットワークとインターネット」を開いてください。"));
+			Strings.OpenNetworkFailed));
 
 	[RelayCommand(CanExecute = nameof(CanDisableBitLocker))]
 	private async Task DisableBitLockerAsync()
@@ -209,13 +210,13 @@ internal partial class MainViewModel(
 		try
 		{
 			await RunReadinessActionAsync(readinessService.DisableBitLockerAsync,
-					"暗号化解除を開始できませんでした。Windows の BitLocker 設定を確認してください。");
+					Strings.DecryptStartFailed);
 			Readiness = Readiness with { BitLocker = await readinessService.CheckBitLockerAsync() };
 		}
 		catch (Exception error)
 		{
 			logger.LogWarning(error, "Could not refresh the BitLocker status.");
-			Readiness = Readiness with { BitLocker = new(CheckState.Unknown, "BitLocker の状態を確認できませんでした。再チェックしてください。") };
+			Readiness = Readiness with { BitLocker = new(CheckState.Unknown, Strings.BitLockerRecheck) };
 		}
 		finally
 		{
@@ -256,7 +257,7 @@ internal partial class MainViewModel(
 			logger.LogWarning(error, "Could not monitor BitLocker decryption.");
 			if (Readiness.BitLocker.Progress is not null)
 			{
-				Readiness = Readiness with { BitLocker = new(CheckState.Unknown, "BitLocker の復号進捗を取得できませんでした。再チェックしてください。") };
+				Readiness = Readiness with { BitLocker = new(CheckState.Unknown, Strings.BitLockerProgressFailed) };
 			}
 		}
 		finally
@@ -278,13 +279,13 @@ internal partial class MainViewModel(
 		try
 		{
 			await RunReadinessActionAsync(readinessService.EmptyRecycleBinAsync,
-					"ゴミ箱を空にできませんでした。エクスプローラーでゴミ箱を確認してください。");
+					Strings.EmptyRecycleBinFailed);
 			Readiness = Readiness with { RecycleBin = await readinessService.CheckRecycleBinAsync() };
 		}
 		catch (Exception error)
 		{
 			logger.LogWarning(error, "Could not refresh the Recycle Bin status.");
-			Readiness = Readiness with { RecycleBin = new(CheckState.Unknown, "ゴミ箱の状態を確認できませんでした。再チェックしてください。") };
+			Readiness = Readiness with { RecycleBin = new(CheckState.Unknown, Strings.RecycleBinRecheck) };
 		}
 		finally
 		{
@@ -328,7 +329,7 @@ internal partial class MainViewModel(
 		catch (Exception error)
 		{
 			logger.LogWarning(error, "Could not refresh the readiness snapshot.");
-			Readiness = Unavailable("状態を確認できませんでした。「再チェック」を選択してください。", "システム情報を取得できませんでした。")
+			Readiness = Unavailable(Strings.ReadinessFailed, Strings.SystemInfoFailed)
 				with { Efs = Readiness.Efs };
 		}
 		finally
@@ -348,7 +349,7 @@ internal partial class MainViewModel(
 		using var cancellation = new CancellationTokenSource();
 		_efsSearchCancellation = cancellation;
 		IsSearchingEfs = true;
-		Readiness = Readiness with { Efs = new(CheckState.Unknown, "EFS 暗号化ファイルを検索しています。") };
+		Readiness = Readiness with { Efs = new(CheckState.Unknown, Strings.EfsSearching) };
 		try
 		{
 			_efsSearchTask = readinessService.CheckEfsAsync(cancellation.Token);
@@ -356,12 +357,12 @@ internal partial class MainViewModel(
 		}
 		catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
 		{
-			ApplyEfsSearchResult(new(CheckState.Unknown, "EFS 暗号化ファイルの検索を中断しました。検索結果は確認不能です。"));
+			ApplyEfsSearchResult(new(CheckState.Unknown, Strings.EfsStoppedUnknown));
 		}
 		catch (Exception error)
 		{
 			logger.LogWarning(error, "Could not refresh the EFS status.");
-			ApplyEfsSearchResult(new(CheckState.Unknown, "EFS 暗号化ファイルの状態を確認できませんでした。再検索してください。"));
+			ApplyEfsSearchResult(new(CheckState.Unknown, Strings.EfsCheckFailed));
 		}
 		finally
 		{
@@ -379,7 +380,7 @@ internal partial class MainViewModel(
 			return;
 		}
 
-		Readiness = Readiness with { Efs = new(CheckState.Unknown, "EFS 暗号化ファイルの検索を中断しています。") };
+		Readiness = Readiness with { Efs = new(CheckState.Unknown, Strings.EfsStopping) };
 		cancellation.Cancel();
 		OnPropertyChanged(nameof(StatusMessage));
 		CancelEfsSearchCommand.NotifyCanExecuteChanged();
@@ -413,7 +414,7 @@ internal partial class MainViewModel(
 		else if (_lastDetectedEfs is { } detected)
 		{
 			// An incomplete rescan cannot establish that previously detected files are decrypted.
-			status = status with { Detail = $"{status.Detail}{Environment.NewLine}前回の検索結果:{Environment.NewLine}{detected.Detail}" };
+			status = status with { Detail = Strings.Format(Strings.EfsPrevious, status.Detail, Environment.NewLine, detected.Detail) };
 		}
 
 		Readiness = Readiness with { Efs = status };
@@ -474,7 +475,7 @@ internal partial class MainViewModel(
 		catch (Exception error)
 		{
 			logger.LogError(error, "Sysprep execution failed before a result could be returned.");
-			ResultMessage = "Sysprep の実行結果を取得できませんでした。";
+			ResultMessage = Strings.SysprepResultUnavailable;
 			Outcome = WorkflowOutcome.SysprepFailed;
 		}
 		finally
@@ -505,7 +506,7 @@ internal partial class MainViewModel(
 		catch (Exception error)
 		{
 			logger.LogWarning(error, "Could not refresh the required checks before starting Sysprep.");
-			var unavailable = Unavailable("実行直前の状態を確認できませんでした。「再チェック」を選択してください。", Readiness.SystemInfo);
+			var unavailable = Unavailable(Strings.PreRunCheckFailed, Readiness.SystemInfo);
 			Readiness = unavailable with { RecycleBin = Readiness.RecycleBin, Efs = previousEfs };
 		}
 	}
@@ -516,7 +517,7 @@ internal partial class MainViewModel(
 		{
 			if (result.Started)
 			{
-				ResultMessage += $"{Environment.NewLine}今回の実行ログから原因パッケージを特定できませんでした。";
+				ResultMessage += Strings.Format(Strings.CauseNotIdentified, Environment.NewLine);
 			}
 		}
 		else
@@ -524,7 +525,7 @@ internal partial class MainViewModel(
 			RemovalTarget = package;
 			if (_repairedPackages.Contains(package.FullName))
 			{
-				ResultMessage += $"{Environment.NewLine}修復済みのパッケージで同じ問題が再発しました。";
+				ResultMessage += Strings.Format(Strings.PackageProblemRecurred, Environment.NewLine);
 			}
 		}
 
@@ -578,7 +579,7 @@ internal partial class MainViewModel(
 		catch (Exception error)
 		{
 			logger.LogError(error, "Appx package removal failed before a result could be returned.");
-			ResultMessage = "対象パッケージの削除結果を確認できませんでした。";
+			ResultMessage = Strings.RemovalResultUnavailable;
 			Outcome = WorkflowOutcome.RepairFailed;
 		}
 		finally
@@ -591,6 +592,6 @@ internal partial class MainViewModel(
 	{
 		var unknown = new CheckResult(CheckState.Unknown, message);
 		return new(systemInfo, unknown, unknown, unknown, unknown,
-				new(CheckState.NotChecked, "未検索（任意）。「検索」で確認できます。"), unknown);
+				new(CheckState.NotChecked, Strings.EfsNotSearched), unknown);
 	}
 }

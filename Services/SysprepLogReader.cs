@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
 using SysprepHelper.Models;
+using SysprepHelper.Resources;
 
 namespace SysprepHelper.Services;
 
@@ -122,7 +123,7 @@ internal sealed partial class SysprepLogReader(string directory)
             var isFailure = severity == "Error" && (packageMatch.Success || appxCode is not null
                 || failedHResult is not null || ExecutionFailure().IsMatch(message));
             var operation = OperationName().Match(message).Value;
-            var detail = package is not null ? $"Appx プロビジョニング不整合: {package.FullName}" : operation;
+            var detail = package is not null ? Strings.Format(Strings.AppxLogDetail, package.FullName) : operation;
             if (severity != "Info" || detail.Length > 0)
             {
                 entries.Add(new(timestamp,

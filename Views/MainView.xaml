@@ -1,6 +1,7 @@
 <UserControl x:Class="SysprepHelper.Views.MainView"
 						 xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
 						 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:res="clr-namespace:SysprepHelper.Resources"
 						 Style="{StaticResource PageSurface}">
 	<Grid>
 		<Grid.RowDefinitions>
@@ -18,7 +19,7 @@
 									HorizontalScrollBarVisibility="Disabled"
 									VerticalScrollBarVisibility="Auto">
 			<StackPanel Style="{StaticResource PageBody}">
-				<TextBlock Text="Sysprep Checklist"
+				<TextBlock Text="{x:Static res:Strings.ChecklistTitle}"
 									 Style="{StaticResource PageTitle}"/>
 
 				<Border Style="{StaticResource Checklist}">
@@ -53,7 +54,7 @@
 					</ItemsControl>
 				</Border>
 
-				<CheckBox Content="バックアップイメージを保存済み"
+				<CheckBox Content="{x:Static res:Strings.BackupConfirmed}"
 									IsChecked="{Binding BackupConfirmed}"
 									IsEnabled="{Binding CanEditReadiness}"
 									Style="{StaticResource BackupCheckBox}"/>
@@ -75,7 +76,7 @@
 						</DockPanel>
 
 						<StackPanel Style="{StaticResource ResultPackage}">
-							<TextBlock Text="原因パッケージ"
+							<TextBlock Text="{x:Static res:Strings.CausePackage}"
 												 Style="{StaticResource FieldLabel}"/>
 							<TextBlock Text="{Binding RemovalTarget.Name}"
 												 Style="{StaticResource PackageName}"/>
@@ -86,7 +87,7 @@
 
 						<Border Style="{StaticResource ResultSection}"
 										Visibility="{Binding CanReviewRemoval, Converter={StaticResource BooleanToVisibility}}">
-							<TextBlock Text="対処　必要に応じて対象の Appx パッケージを削除してください。"
+							<TextBlock Text="{x:Static res:Strings.RemovalAdvice}"
 												 Style="{StaticResource WrappingText}"/>
 						</Border>
 
@@ -97,10 +98,10 @@
 							</Grid.ColumnDefinitions>
 							<ToggleButton IsChecked="{Binding IsLogOpen}"
 														Style="{StaticResource LogToggle}"
-														AutomationProperties.Name="実行ログ"
+														AutomationProperties.Name="{x:Static res:Strings.ExecutionLog}"
 														Visibility="{Binding HasLog, Converter={StaticResource BooleanToVisibility}}"/>
 							<Button Grid.Column="1"
-											Content="削除内容を確認"
+											Content="{x:Static res:Strings.ReviewRemoval}"
 											Command="{Binding ReviewRemovalCommand}"
 											Style="{StaticResource ReviewRemovalButton}"
 											Visibility="{Binding CanReviewRemoval, Converter={StaticResource BooleanToVisibility}}"/>
@@ -108,24 +109,24 @@
 
 						<TextBox Text="{Binding LastRun.Log, Mode=OneWay}"
 										 Style="{StaticResource ExecutionLog}"
-										 AutomationProperties.Name="実行ログ"
+										 AutomationProperties.Name="{x:Static res:Strings.ExecutionLog}"
 										 Visibility="{Binding IsLogOpen, Converter={StaticResource BooleanToVisibility}}"/>
 
 						<Border Style="{StaticResource RemovalConfirmation}"
 										IsVisibleChanged="OnPanelVisibilityChanged"
 										Visibility="{Binding IsConfirmingRemoval, Converter={StaticResource BooleanToVisibility}}">
 							<StackPanel>
-								<TextBlock Text="この完全名に一致する Appx の全ユーザー登録とプロビジョニングを削除しますか？"
+								<TextBlock Text="{x:Static res:Strings.ConfirmRemoval}"
 													 Style="{StaticResource FieldLabel}"/>
 								<TextBox Text="{Binding RemovalTarget.FullName, Mode=OneWay}"
 												 Style="{StaticResource PackageFullName}"
-												 AutomationProperties.Name="削除対象パッケージの完全名"/>
+												 AutomationProperties.Name="{x:Static res:Strings.RemovalFullName}"/>
 								<StackPanel Orientation="Horizontal"
 														HorizontalAlignment="Right">
-									<Button Content="キャンセル"
+									<Button Content="{x:Static res:Strings.Cancel}"
 													Command="{Binding CancelRemovalCommand}"
 													Style="{StaticResource ActionButton}"/>
-									<Button Content="パッケージを削除"
+									<Button Content="{x:Static res:Strings.RemovePackage}"
 													Command="{Binding ConfirmRemovalCommand}"
 													Style="{StaticResource ConfirmRemovalButton}"/>
 								</StackPanel>
@@ -142,7 +143,7 @@
 				<StackPanel DockPanel.Dock="Right"
 										Orientation="Horizontal"
 										Style="{StaticResource FooterActions}">
-					<Button Content="再チェック"
+					<Button Content="{x:Static res:Strings.Recheck}"
 									Command="{Binding RecheckCommand}"
 									Style="{StaticResource RecheckButton}"/>
 					<Button Command="{Binding RunCommand}"

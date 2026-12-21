@@ -1,3 +1,4 @@
+using SysprepHelper.Resources;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -52,11 +53,11 @@ internal sealed class EfsService(SysprepPaths paths, IWindowsProcessRunner proce
     private static CheckResult AddInterruptionMessage(CheckResult result, CancellationToken cancellationToken)
     {
         var message = cancellationToken.IsCancellationRequested
-            ? "EFS 暗号化ファイルの検索を中断しました。"
-            : "EFS 暗号化ファイルの検索が制限時間に達しました。";
+            ? Strings.EfsStopped
+            : Strings.EfsTimeout;
         return result.State == CheckState.NeedsAction
             ? result with { Detail = $"{message}{Environment.NewLine}{result.Detail}" }
-            : new(CheckState.Unknown, $"{message}検索結果は確認不能です。必要に応じて再検索してください。");
+            : new(CheckState.Unknown, Strings.Format(Strings.EfsIncomplete, message));
     }
 
     internal static CheckResult Evaluate(WindowsProcessResult process)
@@ -96,19 +97,19 @@ internal sealed class EfsService(SysprepPaths paths, IWindowsProcessRunner proce
         var incomplete = process.WasCanceled || process.ExitCode != 0 || !string.IsNullOrWhiteSpace(process.ErrorOutput) || unexpectedOutput;
         if (encryptedPaths.Count > 0)
         {
-            var detail = $"EFS 暗号化ファイル・フォルダーが {encryptedPaths.Count} 件見つかりました。Sysprep 後にアクセスできなくなる可能性があります。暗号化したユーザーで確認・解除し、再検索してください。"
+            var detail = Strings.Format(Strings.EfsFound, encryptedPaths.Count)
                 + Environment.NewLine + string.Join(Environment.NewLine, encryptedPaths);
             if (incomplete)
             {
-                detail += Environment.NewLine + "検索結果の一部を確認できませんでした。";
+                detail += Environment.NewLine + Strings.EfsPartial;
             }
 
             return new(CheckState.NeedsAction, detail);
         }
 
         return !incomplete && recognizedHeader ? new(CheckState.Confirmed)
-            : new(CheckState.Unknown, "EFS 暗号化ファイルの検索結果を確認できませんでした。アクセス権限を確認し、再検索してください。"
-                + (process.ExitCode != 0 ? $"（終了コード: 0x{process.ExitCode:X8}）" : ""));
+            : new(CheckState.Unknown, Strings.EfsResultsUnknown
+                + (process.ExitCode != 0 ? Strings.Format(Strings.ExitCodeSuffix, process.ExitCode) : ""));
     }
 
     private static bool IsResultHeader(string line)

@@ -1,0 +1,559 @@
+<?xml version='1.0' encoding='utf-8'?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms</value>
+  </resheader>
+  <data name="AppTitle" xml:space="preserve">
+    <value>SysprepHelper</value>
+  </data>
+  <data name="Yes" xml:space="preserve">
+    <value>Yes</value>
+  </data>
+  <data name="No" xml:space="preserve">
+    <value>No</value>
+  </data>
+  <data name="AppxLogDetail" xml:space="preserve">
+    <value>Appx provisioning inconsistency: {0}</value>
+  </data>
+  <data name="BackupConfirmed" xml:space="preserve">
+    <value>Backup image saved</value>
+  </data>
+  <data name="BitLocker" xml:space="preserve">
+    <value>BitLocker/device encryption</value>
+  </data>
+  <data name="BitLockerDisableExitError" xml:space="preserve">
+    <value>Could not start BitLocker decryption (exit code: 0x{0:X8}).</value>
+  </data>
+  <data name="BitLockerExitError" xml:space="preserve">
+    <value>Could not retrieve BitLocker status (exit code: 0x{0:X8}). Check Windows encryption settings and recheck.</value>
+  </data>
+  <data name="BitLockerProgressFailed" xml:space="preserve">
+    <value>Could not retrieve BitLocker decryption progress. Recheck.</value>
+  </data>
+  <data name="BitLockerReadFailed" xml:space="preserve">
+    <value>Could not retrieve BitLocker status. Check Windows encryption settings and recheck.</value>
+  </data>
+  <data name="BitLockerRecheck" xml:space="preserve">
+    <value>Could not check BitLocker status. Recheck.</value>
+  </data>
+  <data name="BitLockerUnknown" xml:space="preserve">
+    <value>Could not check BitLocker status. Check Windows encryption settings and recheck.</value>
+  </data>
+  <data name="Cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="CauseNotIdentified" xml:space="preserve">
+    <value>{0}Could not identify the package causing the failure from this run's logs.</value>
+  </data>
+  <data name="CausePackage" xml:space="preserve">
+    <value>Package causing the failure</value>
+  </data>
+  <data name="CheckBitLockerTitle" xml:space="preserve">
+    <value>Disable BitLocker/device encryption</value>
+  </data>
+  <data name="CheckConfirmed" xml:space="preserve">
+    <value>Confirmed</value>
+  </data>
+  <data name="CheckEfsTitle" xml:space="preserve">
+    <value>Check for EFS-encrypted files</value>
+  </data>
+  <data name="CheckNeedsAction" xml:space="preserve">
+    <value>Action required</value>
+  </data>
+  <data name="CheckNetworkTitle" xml:space="preserve">
+    <value>Disconnect from the internet</value>
+  </data>
+  <data name="CheckNotSearched" xml:space="preserve">
+    <value>Not searched</value>
+  </data>
+  <data name="CheckNotice" xml:space="preserve">
+    <value>Notice</value>
+  </data>
+  <data name="CheckRecycleBinTitle" xml:space="preserve">
+    <value>Check the Recycle Bin</value>
+  </data>
+  <data name="CheckStoreTitle" xml:space="preserve">
+    <value>Disable Store app auto-updates</value>
+  </data>
+  <data name="CheckUnknown" xml:space="preserve">
+    <value>Unable to check</value>
+  </data>
+  <data name="CheckUpdateTitle" xml:space="preserve">
+    <value>Complete Windows Update</value>
+  </data>
+  <data name="Checking" xml:space="preserve">
+    <value>Checking…</value>
+  </data>
+  <data name="CheckingReadiness" xml:space="preserve">
+    <value>Running pre-execution checks.</value>
+  </data>
+  <data name="ChecklistTitle" xml:space="preserve">
+    <value>Sysprep Checklist</value>
+  </data>
+  <data name="CleanupStaleFailed" xml:space="preserve">
+    <value>Could not delete generated answer files. Check {0}.</value>
+  </data>
+  <data name="CleanupStaleUnknown" xml:space="preserve">
+    <value>Could not check generated answer files. Close any app using them, then check {0}.</value>
+  </data>
+  <data name="ClearPolicy" xml:space="preserve">
+    <value>Clear policy</value>
+  </data>
+  <data name="ClearStoreFailed" xml:space="preserve">
+    <value>Could not clear the Store auto-update policy. Check administrator privileges and policy settings.</value>
+  </data>
+  <data name="ConfirmBackup" xml:space="preserve">
+    <value>Confirm that the backup image has been saved.</value>
+  </data>
+  <data name="ConfirmCredentials" xml:space="preserve">
+    <value>{0}
+
+Run Sysprep with the user name and password entered?</value>
+  </data>
+  <data name="ConfirmCredentialsTitle" xml:space="preserve">
+    <value>Confirm deployment credentials</value>
+  </data>
+  <data name="ConfirmDecryption" xml:space="preserve">
+    <value>BitLocker/device encryption will be disabled on the OS volume where Windows is installed. Wait until decryption is complete.
+
+Start decryption?</value>
+  </data>
+  <data name="ConfirmDecryptionTitle" xml:space="preserve">
+    <value>Confirm decryption</value>
+  </data>
+  <data name="ConfirmPassword" xml:space="preserve">
+    <value>Confirm password</value>
+  </data>
+  <data name="ConfirmRemoval" xml:space="preserve">
+    <value>Remove all user registrations and provisioning for the Appx package matching this full name?</value>
+  </data>
+  <data name="CredentialTitle" xml:space="preserve">
+    <value>Confirm Sysprep execution</value>
+  </data>
+  <data name="Decrypt" xml:space="preserve">
+    <value>Decrypt</value>
+  </data>
+  <data name="DecryptStartFailed" xml:space="preserve">
+    <value>Could not start decryption. Check the Windows BitLocker settings.</value>
+  </data>
+  <data name="DecryptionProgress" xml:space="preserve">
+    <value>Decrypting the Windows volume ({0}% complete).</value>
+  </data>
+  <data name="DeleteAnswerManually" xml:space="preserve">
+    <value>Manually delete the generated answer file. {0}</value>
+  </data>
+  <data name="DeleteGeneratedFileWarning" xml:space="preserve">
+    <value> Manually delete the generated file. {0}</value>
+  </data>
+  <data name="DeploymentAccount" xml:space="preserve">
+    <value>Local account on deployed PC</value>
+  </data>
+  <data name="Disable" xml:space="preserve">
+    <value>Disable</value>
+  </data>
+  <data name="DisableStoreFailed" xml:space="preserve">
+    <value>Could not change the Store auto-update policy. Check administrator privileges and policy settings.</value>
+  </data>
+  <data name="EditionUnknown" xml:space="preserve">
+    <value>Windows (unknown edition)</value>
+  </data>
+  <data name="EfsCheckFailed" xml:space="preserve">
+    <value>Could not check the EFS-encrypted file status. Search again.</value>
+  </data>
+  <data name="EfsDecryptRescan" xml:space="preserve">
+    <value>Decrypt the EFS-encrypted files and search again.</value>
+  </data>
+  <data name="EfsFiles" xml:space="preserve">
+    <value>EFS-encrypted files</value>
+  </data>
+  <data name="EfsFound" xml:space="preserve">
+    <value>Found {0} EFS-encrypted files or folders. They may become inaccessible after Sysprep. Check and decrypt them as the user who encrypted them, then search again.</value>
+  </data>
+  <data name="EfsIncomplete" xml:space="preserve">
+    <value>{0} Search results could not be confirmed. Search again if necessary.</value>
+  </data>
+  <data name="EfsNotSearched" xml:space="preserve">
+    <value>Not searched (optional). Select Search to check.</value>
+  </data>
+  <data name="EfsPartial" xml:space="preserve">
+    <value>Some search results could not be confirmed.</value>
+  </data>
+  <data name="EfsPrevious" xml:space="preserve">
+    <value>{0}{1}Previous search results:{1}{2}</value>
+  </data>
+  <data name="EfsReadFailed" xml:space="preserve">
+    <value>Could not retrieve the EFS-encrypted file status. Search again.</value>
+  </data>
+  <data name="EfsResultsUnknown" xml:space="preserve">
+    <value>Could not verify the EFS-encrypted file search results. Check access permissions and search again.</value>
+  </data>
+  <data name="EfsSearching" xml:space="preserve">
+    <value>Searching for EFS-encrypted files.</value>
+  </data>
+  <data name="EfsSearchingOtherWork" xml:space="preserve">
+    <value>Searching for EFS-encrypted files. Other preparation tasks can continue.</value>
+  </data>
+  <data name="EfsStopped" xml:space="preserve">
+    <value>The EFS-encrypted file search was stopped.</value>
+  </data>
+  <data name="EfsStoppedUnknown" xml:space="preserve">
+    <value>The EFS-encrypted file search was stopped. Results could not be confirmed.</value>
+  </data>
+  <data name="EfsStopping" xml:space="preserve">
+    <value>Stopping the search for EFS-encrypted files.</value>
+  </data>
+  <data name="EfsTimeout" xml:space="preserve">
+    <value>The EFS-encrypted file search reached its time limit.</value>
+  </data>
+  <data name="EmptyRecycleBin" xml:space="preserve">
+    <value>Empty Recycle Bin</value>
+  </data>
+  <data name="EmptyRecycleBinFailed" xml:space="preserve">
+    <value>Could not empty the Recycle Bin. Check the Recycle Bin in File Explorer.</value>
+  </data>
+  <data name="ExecutionLog" xml:space="preserve">
+    <value>Execution log</value>
+  </data>
+  <data name="ExitCodeSuffix" xml:space="preserve">
+    <value> (exit code: 0x{0:X8})</value>
+  </data>
+  <data name="FileRenamePending" xml:space="preserve">
+    <value>File rename or deletion operations are pending a restart (PendingFileRenameOperations).</value>
+  </data>
+  <data name="GenerateAnswerFailed" xml:space="preserve">
+    <value>Could not generate the answer file on the same drive as the app.{0}</value>
+  </data>
+  <data name="HexErrorSuffix" xml:space="preserve">
+    <value> (0x{0:X8})</value>
+  </data>
+  <data name="HideLog" xml:space="preserve">
+    <value>Hide execution log</value>
+  </data>
+  <data name="HistorySaveFailed" xml:space="preserve">
+    <value>{0}{1}Some logs or history could not be saved to the drive containing the app.</value>
+  </data>
+  <data name="HistorySysprep" xml:space="preserve">
+    <value>Sysprep</value>
+  </data>
+  <data name="HistoryAppxRepair" xml:space="preserve">
+    <value>Appx repair</value>
+  </data>
+  <data name="HistoryRequested" xml:space="preserve">
+    <value>Requested</value>
+  </data>
+  <data name="HistoryUnknown" xml:space="preserve">
+    <value>Unknown</value>
+  </data>
+  <data name="HistorySucceeded" xml:space="preserve">
+    <value>Succeeded</value>
+  </data>
+  <data name="HistoryFailed" xml:space="preserve">
+    <value>Failed</value>
+  </data>
+  <data name="HistoryNotFound" xml:space="preserve">
+    <value>Not found</value>
+  </data>
+  <data name="HistoryRepairMethod" xml:space="preserve">
+    <value>Remove-AppxPackage -AllUsers / Remove-AppxProvisionedPackage -Online (exact full-name match)</value>
+  </data>
+  <data name="InternetConnected" xml:space="preserve">
+    <value>Connected to the internet. Check wired LAN and Wi-Fi in Connection settings, disconnect, then recheck.</value>
+  </data>
+  <data name="InternetConnection" xml:space="preserve">
+    <value>Internet connection</value>
+  </data>
+  <data name="Interrupt" xml:space="preserve">
+    <value>Stop</value>
+  </data>
+  <data name="InventoryFailed" xml:space="preserve">
+    <value>Could not retrieve status</value>
+  </data>
+  <data name="ListSeparator" xml:space="preserve">
+    <value>, </value>
+  </data>
+  <data name="LoadingChecks" xml:space="preserve">
+    <value>Retrieving check results.</value>
+  </data>
+  <data name="LoadingSystem" xml:space="preserve">
+    <value>Retrieving system information.</value>
+  </data>
+  <data name="LogReadIncomplete" xml:space="preserve">
+    <value>{0}Some Sysprep logs could not be safely extracted.</value>
+  </data>
+  <data name="NetworkReadFailed" xml:space="preserve">
+    <value>Could not retrieve connection status from Windows. Check Connection settings and recheck.</value>
+  </data>
+  <data name="NetworkSettings" xml:space="preserve">
+    <value>Connection settings</value>
+  </data>
+  <data name="OpenNetworkFailed" xml:space="preserve">
+    <value>Could not open Connection settings. Open Network &amp; internet in Windows Settings.</value>
+  </data>
+  <data name="OpenUpdateFailed" xml:space="preserve">
+    <value>Could not open Update settings. Open Windows Update in Windows Settings.</value>
+  </data>
+  <data name="OsVolumeUnknown" xml:space="preserve">
+    <value>Could not identify the Windows volume.</value>
+  </data>
+  <data name="PackageProblemRecurred" xml:space="preserve">
+    <value>{0}The same issue occurred again with a previously repaired package.</value>
+  </data>
+  <data name="Password" xml:space="preserve">
+    <value>Password</value>
+  </data>
+  <data name="PasswordCategories" xml:space="preserve">
+    <value>Windows complexity requirements require at least three categories: uppercase, lowercase, digits, symbols, and other letters (such as kanji).</value>
+  </data>
+  <data name="PasswordComplexityUnknown" xml:space="preserve">
+    <value>Could not retrieve the complexity setting in the Windows password policy.</value>
+  </data>
+  <data name="PasswordMinLength" xml:space="preserve">
+    <value>The Windows password policy requires at least {0} characters.</value>
+  </data>
+  <data name="PasswordMinUnknown" xml:space="preserve">
+    <value>Could not retrieve the minimum length in the Windows password policy.</value>
+  </data>
+  <data name="PasswordMismatch" xml:space="preserve">
+    <value>Passwords do not match.</value>
+  </data>
+  <data name="PasswordPolicyFailed" xml:space="preserve">
+    <value>Could not retrieve the Windows password policy. Check administrator privileges and Windows settings.</value>
+  </data>
+  <data name="PasswordUserName" xml:space="preserve">
+    <value>Windows complexity requirements do not allow the password to contain the user name.</value>
+  </data>
+  <data name="PendingUpdates" xml:space="preserve">
+    <value>Updates are pending ({0} found locally). Check Update settings if necessary.</value>
+  </data>
+  <data name="PolicyExportFailed" xml:space="preserve">
+    <value>Could not export the policy (exit code: 0x{0:X8}).</value>
+  </data>
+  <data name="PolicySettingsMissing" xml:space="preserve">
+    <value>The policy export did not contain the required settings.</value>
+  </data>
+  <data name="PowerShellRemovalFailed" xml:space="preserve">
+    <value>Could not confirm the PowerShell removal result (0x{0:X8}).</value>
+  </data>
+  <data name="PreRunCheckFailed" xml:space="preserve">
+    <value>Could not check the status immediately before execution. Select Recheck.</value>
+  </data>
+  <data name="PrepareAll" xml:space="preserve">
+    <value>Complete all preparation steps to run Sysprep.</value>
+  </data>
+  <data name="ProvisioningRemoved" xml:space="preserve">
+    <value>Deprovisioned</value>
+  </data>
+  <data name="ReadinessFailed" xml:space="preserve">
+    <value>Could not check the status. Select Recheck.</value>
+  </data>
+  <data name="ReadyRerun" xml:space="preserve">
+    <value>You can rerun Sysprep.</value>
+  </data>
+  <data name="ReadyRun" xml:space="preserve">
+    <value>You can run Sysprep.</value>
+  </data>
+  <data name="Recheck" xml:space="preserve">
+    <value>Recheck</value>
+  </data>
+  <data name="RecycleBin" xml:space="preserve">
+    <value>Recycle Bin</value>
+  </data>
+  <data name="RecycleBinCount" xml:space="preserve">
+    <value>The Recycle Bin contains {0} items.</value>
+  </data>
+  <data name="RecycleBinRecheck" xml:space="preserve">
+    <value>Could not check the Recycle Bin status. Recheck.</value>
+  </data>
+  <data name="RecycleBinUserDifferent" xml:space="preserve">
+    <value>The signed-in user and the running user differ. Check the Recycle Bin in File Explorer as the signed-in user.</value>
+  </data>
+  <data name="RecycleBinUserUnknown" xml:space="preserve">
+    <value>Could not compare the signed-in user with the running user. Check the Recycle Bin in File Explorer.</value>
+  </data>
+  <data name="RegistrationRemoved" xml:space="preserve">
+    <value>Removed</value>
+  </data>
+  <data name="RemovalAdvice" xml:space="preserve">
+    <value>Action  Remove the affected Appx package if necessary.</value>
+  </data>
+  <data name="RemovalFullName" xml:space="preserve">
+    <value>Full name of package to remove</value>
+  </data>
+  <data name="RemovalReport" xml:space="preserve">
+    <value>All user registrations: {0}{1}Provisioning: {2}</value>
+  </data>
+  <data name="RemovalResultUnavailable" xml:space="preserve">
+    <value>Could not confirm the package removal result.</value>
+  </data>
+  <data name="RemovalTargetUnknown" xml:space="preserve">
+    <value>Could not verify the removal target identified in this run's logs.</value>
+  </data>
+  <data name="RemoveFailed" xml:space="preserve">
+    <value>Operation failed</value>
+  </data>
+  <data name="RemovePackage" xml:space="preserve">
+    <value>Remove package</value>
+  </data>
+  <data name="RerunSysprep" xml:space="preserve">
+    <value>Rerun Sysprep</value>
+  </data>
+  <data name="RestartRecommended" xml:space="preserve">
+    <value> A restart is recommended.</value>
+  </data>
+  <data name="RestartRequired" xml:space="preserve">
+    <value>Restart required ({0}). Recheck after restarting.</value>
+  </data>
+  <data name="ResultNoTarget" xml:space="preserve">
+    <value>No matching package</value>
+  </data>
+  <data name="ResultRepairFailed" xml:space="preserve">
+    <value>Package repair failed</value>
+  </data>
+  <data name="ResultRepaired" xml:space="preserve">
+    <value>Package repaired</value>
+  </data>
+  <data name="ResultRepairing" xml:space="preserve">
+    <value>Repairing package</value>
+  </data>
+  <data name="ResultRunning" xml:space="preserve">
+    <value>Running Sysprep</value>
+  </data>
+  <data name="ResultSysprepFailed" xml:space="preserve">
+    <value>Sysprep failed</value>
+  </data>
+  <data name="ResultSysprepSucceeded" xml:space="preserve">
+    <value>Sysprep completed</value>
+  </data>
+  <data name="ReviewFullName" xml:space="preserve">
+    <value>Check the full package name before removal.</value>
+  </data>
+  <data name="ReviewRemoval" xml:space="preserve">
+    <value>Review removal</value>
+  </data>
+  <data name="Run" xml:space="preserve">
+    <value>Run</value>
+  </data>
+  <data name="RunSysprep" xml:space="preserve">
+    <value>Run Sysprep</value>
+  </data>
+  <data name="Search" xml:space="preserve">
+    <value>Search</value>
+  </data>
+  <data name="SessionUserDifferent" xml:space="preserve">
+    <value>The current user name "{0}" differs from the deployment user name "{1}".</value>
+  </data>
+  <data name="SessionUserUnknown" xml:space="preserve">
+    <value>Could not identify the user currently signed in to Windows.</value>
+  </data>
+  <data name="ShowLog" xml:space="preserve">
+    <value>Show execution log</value>
+  </data>
+  <data name="ShutdownNotice" xml:space="preserve">
+    <value>The PC will shut down automatically when Sysprep finishes. After shutdown, back up the image without restarting Windows.</value>
+  </data>
+  <data name="StoreAutoUpdate" xml:space="preserve">
+    <value>Store auto-updates</value>
+  </data>
+  <data name="StorePolicyMissing" xml:space="preserve">
+    <value>The policy to disable auto-updates is not configured. Select Disable.</value>
+  </data>
+  <data name="StorePolicyNotApplied" xml:space="preserve">
+    <value>The policy to disable auto-updates is not applied. Select Disable.</value>
+  </data>
+  <data name="StoreReadFailed" xml:space="preserve">
+    <value>Could not read the Store auto-update policy. Recheck.</value>
+  </data>
+  <data name="SysprepAppxFailure" xml:space="preserve">
+    <value>An Appx package inconsistency was detected in this run's Sysprep logs.</value>
+  </data>
+  <data name="SysprepExitCode" xml:space="preserve">
+    <value>Sysprep exit code: {0}</value>
+  </data>
+  <data name="SysprepExitFailure" xml:space="preserve">
+    <value>Sysprep exited with an error (exit code: {0}).</value>
+  </data>
+  <data name="SysprepLogErrorCode" xml:space="preserve">
+    <value>{0}Sysprep log error code: {1}</value>
+  </data>
+  <data name="SysprepLogFailure" xml:space="preserve">
+    <value>An execution failure was detected in this run's Sysprep logs.</value>
+  </data>
+  <data name="SysprepRequested" xml:space="preserve">
+    <value>Sysprep start was requested.</value>
+  </data>
+  <data name="SysprepResultUnavailable" xml:space="preserve">
+    <value>Could not retrieve the Sysprep result.</value>
+  </data>
+  <data name="SysprepRunning" xml:space="preserve">
+    <value>Running Sysprep</value>
+  </data>
+  <data name="SysprepStartUnknown" xml:space="preserve">
+    <value>Could not confirm the Sysprep start or exit result.</value>
+  </data>
+  <data name="SysprepSuccess" xml:space="preserve">
+    <value>Sysprep completed. After shutdown, back up from WinPE.</value>
+  </data>
+  <data name="SystemDescription" xml:space="preserve">
+    <value>{0} {1} (build {2})</value>
+  </data>
+  <data name="SystemInfo" xml:space="preserve">
+    <value>System information</value>
+  </data>
+  <data name="SystemInfoFailed" xml:space="preserve">
+    <value>Could not retrieve system information.</value>
+  </data>
+  <data name="TargetNotFound" xml:space="preserve">
+    <value>No matching target</value>
+  </data>
+  <data name="TargetRemains" xml:space="preserve">
+    <value>Target still present</value>
+  </data>
+  <data name="TemplateUnreadable" xml:space="preserve">
+    <value>Could not read unattend.template.xml. Check the template next to the app with blank credentials.</value>
+  </data>
+  <data name="UnknownRemovalResult" xml:space="preserve">
+    <value>Could not confirm the result</value>
+  </data>
+  <data name="UpdateBusy" xml:space="preserve">
+    <value>Updates are in progress. Check Update settings and recheck when finished.</value>
+  </data>
+  <data name="UpdateProcessing" xml:space="preserve">
+    <value>Update processing status</value>
+  </data>
+  <data name="UpdateReadFailed" xml:space="preserve">
+    <value>Could not retrieve Windows Update status. Check Update settings and recheck.</value>
+  </data>
+  <data name="UpdateSettings" xml:space="preserve">
+    <value>Update settings</value>
+  </data>
+  <data name="UpdateUnknown" xml:space="preserve">
+    <value>Could not retrieve Windows Update processing status or restart requirements ({0}). Recheck.</value>
+  </data>
+  <data name="UserName" xml:space="preserve">
+    <value>User name</value>
+  </data>
+  <data name="VerifyFailed" xml:space="preserve">
+    <value>Could not verify the operation</value>
+  </data>
+  <data name="VersionUnknown" xml:space="preserve">
+    <value>Unknown version</value>
+  </data>
+  <data name="VolumeEncrypted" xml:space="preserve">
+    <value>The Windows volume is not fully decrypted ({0}, {1}% encrypted). Disable BitLocker or device encryption, then recheck when decryption is complete.</value>
+  </data>
+  <data name="WaitingRemoval" xml:space="preserve">
+    <value>Checking the package removal result.</value>
+  </data>
+  <data name="WaitingSysprep" xml:space="preserve">
+    <value>Waiting for the Sysprep result.</value>
+  </data>
+</root>

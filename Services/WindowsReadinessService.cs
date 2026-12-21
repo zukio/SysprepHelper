@@ -1,3 +1,4 @@
+using SysprepHelper.Resources;
 using System;
 using System.Threading;
 using System.Threading.Tasks;
@@ -18,7 +19,7 @@ internal sealed class WindowsReadinessService(
 {
     public async Task<ReadinessSnapshot> CheckReadinessAsync(CheckResult previousEfs)
     {
-        var systemInfo = ReadAsync(system.GetDescription, "システム情報", "システム情報を取得できませんでした。");
+        var systemInfo = ReadAsync(system.GetDescription, Strings.SystemInfo, Strings.SystemInfoFailed);
         var recycleBinStatus = CheckRecycleBinAsync();
         var checks = await ReadChecksAsync(includePendingUpdates: true, previousEfs);
         return new(await systemInfo, checks.Store, checks.WindowsUpdate, checks.Network, checks.BitLocker, checks.Efs, await recycleBinStatus);
@@ -27,27 +28,27 @@ internal sealed class WindowsReadinessService(
     public Task<RequiredReadinessSnapshot> CheckRequiredReadinessAsync(CheckResult previousEfs) =>
         ReadChecksAsync(includePendingUpdates: false, previousEfs);
 
-    public Task<CheckResult> CheckBitLockerAsync() => ReadAsync(bitLocker.GetStatusAsync, "BitLocker・デバイスの暗号化",
-        new CheckResult(CheckState.Unknown, "BitLocker の状態を取得できませんでした。Windows の暗号化設定を確認し、再チェックしてください。"));
+    public Task<CheckResult> CheckBitLockerAsync() => ReadAsync(bitLocker.GetStatusAsync, Strings.BitLocker,
+        new CheckResult(CheckState.Unknown, Strings.BitLockerReadFailed));
 
     public Task DisableBitLockerAsync() => bitLocker.DisableAsync();
 
-    public Task<CheckResult> CheckRecycleBinAsync() => ReadAsync(recycleBin.GetStatus, "ゴミ箱",
-        new CheckResult(CheckState.Unknown, "ゴミ箱の状態を確認できませんでした。再チェックしてください。"));
+    public Task<CheckResult> CheckRecycleBinAsync() => ReadAsync(recycleBin.GetStatus, Strings.RecycleBin,
+        new CheckResult(CheckState.Unknown, Strings.RecycleBinRecheck));
 
     public Task EmptyRecycleBinAsync() => Task.Run(recycleBin.Empty);
 
-    public Task<CheckResult> CheckEfsAsync(CancellationToken cancellationToken = default) => ReadAsync(() => efs.GetStatusAsync(cancellationToken), "EFS 暗号化ファイル",
-        new CheckResult(CheckState.Unknown, "EFS 暗号化ファイルの状態を取得できませんでした。再検索してください。"));
+    public Task<CheckResult> CheckEfsAsync(CancellationToken cancellationToken = default) => ReadAsync(() => efs.GetStatusAsync(cancellationToken), Strings.EfsFiles,
+        new CheckResult(CheckState.Unknown, Strings.EfsReadFailed));
 
     private async Task<RequiredReadinessSnapshot> ReadChecksAsync(bool includePendingUpdates, CheckResult previousEfs)
     {
-        var storeStatus = ReadAsync(store.GetStatus, "Store 自動更新",
-            new CheckResult(CheckState.Unknown, "Store の自動更新ポリシーを読み取れませんでした。再チェックしてください。"));
+        var storeStatus = ReadAsync(store.GetStatus, Strings.StoreAutoUpdate,
+            new CheckResult(CheckState.Unknown, Strings.StoreReadFailed));
         var updateStatus = ReadAsync(() => updates.GetStatus(includePendingUpdates), "Windows Update",
-            new CheckResult(CheckState.Unknown, "Windows Update の状態を取得できませんでした。「更新設定」で確認し、再チェックしてください。"));
-        var networkStatus = ReadAsync(network.GetStatus, "インターネット接続",
-            new CheckResult(CheckState.Unknown, "Windows から接続状態を取得できませんでした。「接続設定」で状態を確認し、再チェックしてください。"));
+            new CheckResult(CheckState.Unknown, Strings.UpdateReadFailed));
+        var networkStatus = ReadAsync(network.GetStatus, Strings.InternetConnection,
+            new CheckResult(CheckState.Unknown, Strings.NetworkReadFailed));
         var bitLockerStatus = CheckBitLockerAsync();
         await Task.WhenAll(storeStatus, updateStatus, networkStatus, bitLockerStatus);
         return new(await storeStatus, await updateStatus, await networkStatus, await bitLockerStatus, previousEfs);

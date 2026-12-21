@@ -1,3 +1,4 @@
+using SysprepHelper.Resources;
 using System;
 using System.IO;
 using System.Linq;
@@ -33,7 +34,7 @@ internal sealed class UnattendFileService(SysprepPaths paths)
                 }
             }
 
-            return cleaned ? null : $"生成済みの応答ファイルを削除できませんでした。{directory} を確認してください。";
+            return cleaned ? null : Strings.Format(Strings.CleanupStaleFailed, directory);
         }
         catch (Exception error) when (error is FileNotFoundException or DirectoryNotFoundException)
         {
@@ -41,7 +42,7 @@ internal sealed class UnattendFileService(SysprepPaths paths)
         }
         catch (Exception error) when (IsFileError(error))
         {
-            return $"生成済みの応答ファイルを確認できませんでした。使用中のアプリを閉じてから {directory} を確認してください。";
+            return Strings.Format(Strings.CleanupStaleUnknown, directory);
         }
     }
 
@@ -76,7 +77,7 @@ internal sealed class UnattendFileService(SysprepPaths paths)
         catch (Exception error) when (IsFileError(error) || error is XmlException or InvalidOperationException)
         {
             throw new UnattendPreparationException(
-                "unattend.template.xml を読み取れません。アプリと同じフォルダーにある、認証情報が空欄のテンプレートを確認してください。");
+                Strings.TemplateUnreadable);
         }
 
         FileStream? lease = null;
@@ -105,9 +106,9 @@ internal sealed class UnattendFileService(SysprepPaths paths)
         }
         catch (Exception error) when (IsFileError(error) || error is XmlException or ArgumentException or InvalidOperationException)
         {
-            var warning = created is not null && !TryDelete(created) ? $" 生成したファイルを手動で削除してください。{created}" : "";
+            var warning = created is not null && !TryDelete(created) ? Strings.Format(Strings.DeleteGeneratedFileWarning, created) : "";
             lease?.Dispose();
-            throw new UnattendPreparationException($"アプリと同じドライブに応答ファイルを生成できませんでした。{warning}");
+            throw new UnattendPreparationException(Strings.Format(Strings.GenerateAnswerFailed, warning));
         }
     }
 
@@ -145,7 +146,7 @@ internal sealed class GeneratedUnattend(string path, FileStream lease)
     {
         try
         {
-            return UnattendFileService.TryDelete(Path) ? null : $"生成した応答ファイルを手動で削除してください。{Path}";
+            return UnattendFileService.TryDelete(Path) ? null : Strings.Format(Strings.DeleteAnswerManually, Path);
         }
         finally
         {

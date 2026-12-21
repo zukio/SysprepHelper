@@ -1,3 +1,4 @@
+using SysprepHelper.Resources;
 using System;
 using System.Runtime.InteropServices;
 using System.Security.Principal;
@@ -41,7 +42,7 @@ internal sealed class RecycleBinService(
 
     private string? GetOwnershipWarning()
     {
-        const string unknown = "サインイン中のユーザーと実行ユーザーを照合できませんでした。エクスプローラーでゴミ箱を確認してください。";
+        var unknown = Strings.RecycleBinUserUnknown;
         try
         {
             var (session, execution) = getUserSids();
@@ -51,7 +52,7 @@ internal sealed class RecycleBinService(
             }
 
             return session.Equals(execution) ? null
-                : "サインイン中のユーザーと実行ユーザーが異なります。サインイン中のユーザーでエクスプローラーからゴミ箱を確認してください。";
+                : Strings.RecycleBinUserDifferent;
         }
         catch (SystemException)
         {
@@ -90,8 +91,8 @@ internal sealed class RecycleBinService(
     internal static CheckResult Evaluate(long itemCount) => itemCount switch
     {
         0 => new(CheckState.Confirmed),
-        > 0 => new(CheckState.Notice, $"ゴミ箱に {itemCount} 件の項目があります。"),
-        _ => new(CheckState.Unknown, "ゴミ箱の状態を確認できませんでした。再チェックしてください。")
+        > 0 => new(CheckState.Notice, Strings.Format(Strings.RecycleBinCount, itemCount)),
+        _ => new(CheckState.Unknown, Strings.RecycleBinRecheck)
     };
 
     [StructLayout(LayoutKind.Sequential)]

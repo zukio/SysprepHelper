@@ -1,3 +1,4 @@
+using SysprepHelper.Resources;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -18,12 +19,12 @@ internal sealed record WindowsPasswordPolicy(int? MinimumLength, bool? RequiresC
         var warnings = new List<string>();
         if (MinimumLength is null)
         {
-            warnings.Add("Windows パスワードポリシーの最小文字数を取得できませんでした。");
+            warnings.Add(Strings.PasswordMinUnknown);
         }
 
         if (RequiresComplexity is null)
         {
-            warnings.Add("Windows パスワードポリシーの複雑さ設定を取得できませんでした。");
+            warnings.Add(Strings.PasswordComplexityUnknown);
         }
 
         if (ReadError is not null)
@@ -34,7 +35,7 @@ internal sealed record WindowsPasswordPolicy(int? MinimumLength, bool? RequiresC
         var minimum = Math.Max(MinimumLength ?? 0, RequiresComplexity == true ? 6 : 0);
         if (password.Length < minimum)
         {
-            warnings.Add($"Windows パスワードポリシーでは {minimum} 文字以上が必要です。");
+            warnings.Add(Strings.Format(Strings.PasswordMinLength, minimum));
         }
 
         if (RequiresComplexity == true)
@@ -55,7 +56,7 @@ internal sealed record WindowsPasswordPolicy(int? MinimumLength, bool? RequiresC
             ReadOnlySpan<char> text = characters;
             if (userName.Length >= 3 && text.Contains(userName.AsSpan(), StringComparison.OrdinalIgnoreCase))
             {
-                warnings.Add("Windows の複雑さ要件では、パスワードにユーザー名を含めることはできません。");
+                warnings.Add(Strings.PasswordUserName);
             }
 
             var categories = new HashSet<UnicodeCategory>();
@@ -71,7 +72,7 @@ internal sealed record WindowsPasswordPolicy(int? MinimumLength, bool? RequiresC
 
             if (categories.Count < 3)
             {
-                warnings.Add("Windows の複雑さ要件では、大文字、小文字、数字、記号、その他の文字（漢字など）のうち3種類以上が必要です。");
+                warnings.Add(Strings.PasswordCategories);
             }
         }
         finally
@@ -102,7 +103,7 @@ internal sealed class WindowsPasswordPolicyService(IWindowsProcessRunner process
         minimum ??= local.MinimumLength;
         var complexity = merged.RequiresComplexity ?? local.RequiresComplexity;
         var readError = minimum is not null && complexity is not null ? null
-            : local.ReadError ?? merged.ReadError ?? "ポリシーのエクスポート結果に必要な設定項目がありませんでした。";
+            : local.ReadError ?? merged.ReadError ?? Strings.PolicySettingsMissing;
         return new(minimum, complexity, readError);
     }
 
@@ -133,7 +134,7 @@ internal sealed class WindowsPasswordPolicyService(IWindowsProcessRunner process
             var process = await processes.RunAsync(start);
             if (process.ExitCode != 0)
             {
-                return new(null, null, $"ポリシーのエクスポートに失敗しました（終了コード: 0x{process.ExitCode:X8}）。");
+                return new(null, null, Strings.Format(Strings.PolicyExportFailed, process.ExitCode));
             }
 
             var configuration = File.ReadAllText(config);
@@ -147,7 +148,7 @@ internal sealed class WindowsPasswordPolicyService(IWindowsProcessRunner process
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or Win32Exception
             or InvalidOperationException or SecurityException)
         {
-            return new(null, null, "Windows パスワードポリシーを取得できませんでした。管理者権限と Windows の設定を確認してください。");
+            return new(null, null, Strings.PasswordPolicyFailed);
         }
         finally
         {

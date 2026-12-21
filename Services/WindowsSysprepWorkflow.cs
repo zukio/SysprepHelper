@@ -1,5 +1,7 @@
+using SysprepHelper.Resources;
 using System;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Text.Json;
 using System.Threading.Tasks;
@@ -55,7 +57,8 @@ internal sealed class WindowsSysprepWorkflow(
         var logReader = new SysprepLogReader(paths.PantherDirectory);
         var runId = $"{DateTimeOffset.UtcNow:yyyyMMdd-HHmmss}-{Guid.NewGuid():N}";
         var startedAt = DateTime.Now;
-        var historySaved = Save(() => artifacts.AppendHistory(Entry(runId, "Sysprep", "開始要求", "Sysprep の起動を要求しました。")));
+        var historySaved = Save(() => artifacts.AppendHistory(Entry(runId, Strings.HistorySysprep, Strings.HistoryRequested,
+            Strings.SysprepRequested)));
         WindowsProcessResult process;
         var logSaved = true;
         SysprepDiagnostics? lastSaved = null;
@@ -84,8 +87,9 @@ internal sealed class WindowsSysprepWorkflow(
             or UnauthorizedAccessException or InvalidOperationException)
         {
             logger.LogWarning("Sysprep process could not be started or observed (0x{ErrorCode:X8}).", error.HResult);
-            const string errorMessage = "Sysprep の起動または終了結果を確認できませんでした。";
-            historySaved &= Save(() => artifacts.AppendHistory(Entry(runId, "Sysprep", "結果不明", errorMessage,
+            var errorMessage = Strings.SysprepStartUnknown;
+            historySaved &= Save(() => artifacts.AppendHistory(Entry(runId, Strings.HistorySysprep, Strings.HistoryUnknown,
+                errorMessage,
                 $"0x{error.HResult:X8}")));
             return new(false, WithWarnings(errorMessage, logSaved && historySaved, false), "", $"0x{error.HResult:X8}", Started: false);
         }
@@ -96,21 +100,21 @@ internal sealed class WindowsSysprepWorkflow(
         var succeeded = process.ExitCode == 0 && !diagnostics.HasFailure;
         var package = succeeded ? null : diagnostics.Package;
         var code = diagnostics.ErrorCode;
-        var message = succeeded ? "Sysprep が完了しました。シャットダウン後は WinPE からバックアップしてください。"
-            : package is not null ? "今回の Sysprep ログから Appx パッケージの不整合を検出しました。"
-            : diagnostics.HasFailure ? "今回の Sysprep ログから実行失敗を検出しました。"
-            : $"Sysprep がエラーで終了しました（終了コード: {processExitCode}）。";
-        historySaved &= Save(() => artifacts.AppendHistory(Entry(runId, "Sysprep", succeeded ? "成功" : "失敗",
-            message, code, package, processExitCode: processExitCode)));
+        var message = succeeded ? Strings.SysprepSuccess
+            : package is not null ? Strings.SysprepAppxFailure
+            : diagnostics.HasFailure ? Strings.SysprepLogFailure
+            : Strings.Format(Strings.SysprepExitFailure, processExitCode);
+        historySaved &= Save(() => artifacts.AppendHistory(Entry(runId, Strings.HistorySysprep,
+            succeeded ? Strings.HistorySucceeded : Strings.HistoryFailed, message, code, package, processExitCode: processExitCode)));
         if (package is not null)
         {
             _lastFailure = new(runId, package, code);
         }
 
-        var log = $"Sysprep 終了コード: {processExitCode}";
+        var log = Strings.Format(Strings.SysprepExitCode, processExitCode);
         if (code is not null)
         {
-            log += $"{Environment.NewLine}Sysprep ログ内エラーコード: {code}";
+            log += Strings.Format(Strings.SysprepLogErrorCode, Environment.NewLine, code);
         }
         if (diagnostics.Activity.Length > 0)
         {
@@ -147,7 +151,7 @@ internal sealed class WindowsSysprepWorkflow(
         if (_lastFailure is not { } run ||
             !string.Equals(run.Package.FullName, package.FullName, StringComparison.OrdinalIgnoreCase))
         {
-            return new(false, "今回の実行ログで特定した削除対象を確認できませんでした。");
+            return new(false, Strings.RemovalTargetUnknown);
         }
 
         RepairResult result;
@@ -159,11 +163,11 @@ internal sealed class WindowsSysprepWorkflow(
             or UnauthorizedAccessException or InvalidOperationException)
         {
             logger.LogWarning("Appx repair process could not be observed (0x{ErrorCode:X8}).", error.HResult);
-            result = new(false, $"PowerShell の削除結果を確認できませんでした（0x{error.HResult:X8}）。");
+            result = new(false, Strings.Format(Strings.PowerShellRemovalFailed, error.HResult));
         }
 
-        var status = result.RemovalVerified ? (result.TargetFound ? "成功" : "対象なし") : "失敗";
-        var saved = Save(() => artifacts.AppendHistory(Entry(run.Id, "Appx 修復", status,
+        var status = result.RemovalVerified ? (result.TargetFound ? Strings.HistorySucceeded : Strings.HistoryNotFound) : Strings.HistoryFailed;
+        var saved = Save(() => artifacts.AppendHistory(Entry(run.Id, Strings.HistoryAppxRepair, status,
             result.Message, run.ErrorCode, run.Package, result.RepairMethod)));
         if (result.RemovalVerified)
         {
@@ -196,17 +200,17 @@ internal sealed class WindowsSysprepWorkflow(
 
     private static SysprepHistoryEntry Entry(string id, string operation, string result, string message,
         string? code = null, AppxPackage? package = null, string? repair = null, string? processExitCode = null) =>
-        new(id, DateTimeOffset.Now, Environment.OSVersion.Version.Build.ToString(System.Globalization.CultureInfo.InvariantCulture),
+        new(id, DateTimeOffset.Now, Environment.OSVersion.Version.Build.ToString(CultureInfo.InvariantCulture),
             operation, result, message, code, package?.Name, package?.FullName, repair, processExitCode);
 
     private static string WithWarnings(string message, bool saved, bool logIncomplete)
     {
         if (logIncomplete)
         {
-            message += $"{Environment.NewLine}一部の Sysprep ログを安全に抽出できませんでした。";
+            message += Strings.Format(Strings.LogReadIncomplete, Environment.NewLine);
         }
 
-        return saved ? message : $"{message}{Environment.NewLine}アプリと同じドライブへのログ・履歴の保存に一部失敗しました。";
+        return saved ? message : Strings.Format(Strings.HistorySaveFailed, message, Environment.NewLine);
     }
 
     private sealed record FailedRun(string Id, AppxPackage Package, string? ErrorCode);

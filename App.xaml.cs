@@ -1,6 +1,9 @@
+using SysprepHelper.Resources;
 using System;
+using System.Globalization;
 using System.Threading.Tasks;
 using System.Windows;
+using System.Windows.Markup;
 using System.Windows.Media.Imaging;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -15,6 +18,15 @@ namespace SysprepHelper
     {
         private IHost? _host;
         private bool _hostStarted;
+
+        public App()
+        {
+            var language = DisplayLanguage.Select(CultureInfo.CurrentUICulture, Environment.GetCommandLineArgs());
+            CultureInfo.DefaultThreadCurrentUICulture = language;
+            CultureInfo.CurrentUICulture = language;
+            FrameworkElement.LanguageProperty.OverrideMetadata(typeof(FrameworkElement),
+                new FrameworkPropertyMetadata(XmlLanguage.GetLanguage(language.Name)));
+        }
 
         protected override void OnStartup(StartupEventArgs e)
         {
@@ -56,7 +68,7 @@ namespace SysprepHelper
 
                 MainWindow = new Window
                 {
-                    Title = "SysprepHelper",
+                    Title = Strings.AppTitle,
                     Icon = BitmapFrame.Create(new Uri(
                         "pack://application:,,,/SysprepHelper;component/assets/icons/favicon.ico", UriKind.Absolute)),
                     Style = (Style)FindResource("MainWindowStyle"),
@@ -80,9 +92,8 @@ namespace SysprepHelper
             return dialog.ShowDialog() == true ? dialog.Credentials : null;
         }
 
-        private bool ConfirmBitLockerDecryption() => MessageBox.Show(MainWindow,
-            "Windows がインストールされている OS ボリュームの BitLocker・デバイスの暗号化を解除します。完全な復号が完了するまでお待ちください。\n\n暗号化解除を開始しますか？",
-            "暗号化解除の確認", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes;
+        private bool ConfirmBitLockerDecryption() =>
+            WarningConfirmationWindow.Confirm(MainWindow, Strings.ConfirmDecryptionTitle, Strings.ConfirmDecryption);
 
         protected override void OnExit(ExitEventArgs e)
         {

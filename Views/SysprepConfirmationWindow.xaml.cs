@@ -1,3 +1,4 @@
+using SysprepHelper.Resources;
 using System.Windows;
 using SysprepHelper.Models;
 using SysprepHelper.Services;
@@ -57,7 +58,7 @@ public partial class SysprepConfirmationWindow : Window
 
         _checkingPolicy = true;
         UserNameInput.IsEnabled = PasswordInput.IsEnabled = PasswordConfirmationInput.IsEnabled = RunButton.IsEnabled = false;
-        RunButton.Content = "確認中…";
+        RunButton.Content = Strings.Checking;
         WindowsPasswordPolicy policy;
         try
         {
@@ -69,7 +70,7 @@ public partial class SysprepConfirmationWindow : Window
             if (!_closed)
             {
                 UserNameInput.IsEnabled = PasswordInput.IsEnabled = PasswordConfirmationInput.IsEnabled = true;
-                RunButton.Content = "実行";
+                RunButton.Content = Strings.Run;
                 OnInputChanged(this, new RoutedEventArgs());
             }
         }
@@ -86,9 +87,8 @@ public partial class SysprepConfirmationWindow : Window
             warning = warning is null ? userWarning : $"{userWarning}\n\n{warning}";
         }
 
-        if (warning is not null && MessageBox.Show(this,
-            $"{warning}\n\n入力したユーザー名とパスワードで Sysprep を実行しますか？",
-            "展開先の認証情報の確認", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes)
+        if (warning is not null && !WarningConfirmationWindow.Confirm(this,
+            Strings.ConfirmCredentialsTitle, Strings.Format(Strings.ConfirmCredentials, warning)))
         {
             return;
         }
