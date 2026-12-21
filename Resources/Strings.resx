@@ -241,6 +241,30 @@ Start decryption?</value>
   <data name="HistorySaveFailed" xml:space="preserve">
     <value>{0}{1}Some logs or history could not be saved to the drive containing the app.</value>
   </data>
+  <data name="HistorySysprep" xml:space="preserve">
+    <value>Sysprep</value>
+  </data>
+  <data name="HistoryAppxRepair" xml:space="preserve">
+    <value>Appx repair</value>
+  </data>
+  <data name="HistoryRequested" xml:space="preserve">
+    <value>Requested</value>
+  </data>
+  <data name="HistoryUnknown" xml:space="preserve">
+    <value>Unknown</value>
+  </data>
+  <data name="HistorySucceeded" xml:space="preserve">
+    <value>Succeeded</value>
+  </data>
+  <data name="HistoryFailed" xml:space="preserve">
+    <value>Failed</value>
+  </data>
+  <data name="HistoryNotFound" xml:space="preserve">
+    <value>Not found</value>
+  </data>
+  <data name="HistoryRepairMethod" xml:space="preserve">
+    <value>Remove-AppxPackage -AllUsers / Remove-AppxProvisionedPackage -Online (exact full-name match)</value>
+  </data>
   <data name="InternetConnected" xml:space="preserve">
     <value>Connected to the internet. Check wired LAN and Wi-Fi in Connection settings, disconnect, then recheck.</value>
   </data>

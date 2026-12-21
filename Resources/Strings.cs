@@ -86,6 +86,14 @@ public static class Strings
     public static string HexErrorSuffix => Get(nameof(HexErrorSuffix));
     public static string HideLog => Get(nameof(HideLog));
     public static string HistorySaveFailed => Get(nameof(HistorySaveFailed));
+    public static string HistorySysprep => Get(nameof(HistorySysprep));
+    public static string HistoryAppxRepair => Get(nameof(HistoryAppxRepair));
+    public static string HistoryRequested => Get(nameof(HistoryRequested));
+    public static string HistoryUnknown => Get(nameof(HistoryUnknown));
+    public static string HistorySucceeded => Get(nameof(HistorySucceeded));
+    public static string HistoryFailed => Get(nameof(HistoryFailed));
+    public static string HistoryNotFound => Get(nameof(HistoryNotFound));
+    public static string HistoryRepairMethod => Get(nameof(HistoryRepairMethod));
     public static string InternetConnected => Get(nameof(InternetConnected));
     public static string InternetConnection => Get(nameof(InternetConnection));
     public static string Interrupt => Get(nameof(Interrupt));

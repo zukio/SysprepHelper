@@ -1,6 +1,7 @@
 using SysprepHelper.Resources;
 using System;
 using System.Diagnostics;
+using System.Globalization;
 using System.Text;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
@@ -18,8 +19,6 @@ internal sealed class AppxRepairService(
     IWindowsProcessRunner processes,
     ILogger<AppxRepairService> logger) : IAppxRepairService
 {
-    private const string Method = "Remove-AppxPackage -AllUsers / Remove-AppxProvisionedPackage -Online（完全名一致）";
-
     // The log-derived identity is passed as data. Never substitute a family name or a bundle parent.
     private const string Script = """
         $ErrorActionPreference = 'Stop'
@@ -88,7 +87,7 @@ internal sealed class AppxRepairService(
             logger.LogWarning(error, "Appx repair process could not be started or observed (0x{ErrorCode:X8}).",
                 error.HResult);
             return new(false, Strings.Format(Strings.PowerShellRemovalFailed, error.HResult),
-                RepairMethod: Method);
+                RepairMethod: Strings.HistoryRepairMethod);
         }
 
         var registered = ReadOutcome(result.Output, "REGISTERED:", Strings.RegistrationRemoved);
@@ -96,10 +95,11 @@ internal sealed class AppxRepairService(
         return new(result.ExitCode == 0 && registered.Verified && provisioned.Verified,
             Strings.Format(Strings.RemovalReport, registered.Message, Environment.NewLine, provisioned.Message),
             TargetFound: registered.Status != "NOT_FOUND" || provisioned.Status != "NOT_FOUND",
-            RepairMethod: Method);
+            RepairMethod: Strings.HistoryRepairMethod);
     }
 
-    private static (string Status, bool Verified, string Message) ReadOutcome(string output, string prefix, string completed)
+    private static (string Status, bool Verified, string Message) ReadOutcome(
+        string output, string prefix, string completed)
     {
         var lines = output.Split('\n', StringSplitOptions.TrimEntries);
         var response = Array.Find(lines, line => line.StartsWith(prefix, StringComparison.Ordinal));
@@ -116,7 +116,7 @@ internal sealed class AppxRepairService(
             _ => Strings.UnknownRemovalResult
         };
         if (parts.Length == 2 && parts[1].Length == 8 && uint.TryParse(parts[1],
-            System.Globalization.NumberStyles.AllowHexSpecifier, System.Globalization.CultureInfo.InvariantCulture, out var code))
+            NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out var code))
         {
             message += Strings.Format(Strings.HexErrorSuffix, code);
         }

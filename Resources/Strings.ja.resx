@@ -241,6 +241,30 @@
   <data name="HistorySaveFailed" xml:space="preserve">
     <value>{0}{1}アプリと同じドライブへのログ・履歴の保存に一部失敗しました。</value>
   </data>
+  <data name="HistorySysprep" xml:space="preserve">
+    <value>Sysprep</value>
+  </data>
+  <data name="HistoryAppxRepair" xml:space="preserve">
+    <value>Appx 修復</value>
+  </data>
+  <data name="HistoryRequested" xml:space="preserve">
+    <value>開始要求</value>
+  </data>
+  <data name="HistoryUnknown" xml:space="preserve">
+    <value>結果不明</value>
+  </data>
+  <data name="HistorySucceeded" xml:space="preserve">
+    <value>成功</value>
+  </data>
+  <data name="HistoryFailed" xml:space="preserve">
+    <value>失敗</value>
+  </data>
+  <data name="HistoryNotFound" xml:space="preserve">
+    <value>対象なし</value>
+  </data>
+  <data name="HistoryRepairMethod" xml:space="preserve">
+    <value>Remove-AppxPackage -AllUsers / Remove-AppxProvisionedPackage -Online（完全名一致）</value>
+  </data>
   <data name="InternetConnected" xml:space="preserve">
     <value>インターネットに接続しています。「接続設定」で有線 LAN・Wi-Fi の状態を確認し、切断後に再チェックしてください。</value>
   </data>

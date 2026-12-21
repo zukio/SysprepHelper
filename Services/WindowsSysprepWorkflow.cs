@@ -1,6 +1,7 @@
 using SysprepHelper.Resources;
 using System;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Text.Json;
 using System.Threading.Tasks;
@@ -56,7 +57,8 @@ internal sealed class WindowsSysprepWorkflow(
         var logReader = new SysprepLogReader(paths.PantherDirectory);
         var runId = $"{DateTimeOffset.UtcNow:yyyyMMdd-HHmmss}-{Guid.NewGuid():N}";
         var startedAt = DateTime.Now;
-        var historySaved = Save(() => artifacts.AppendHistory(Entry(runId, "Sysprep", "開始要求", Strings.SysprepRequested)));
+        var historySaved = Save(() => artifacts.AppendHistory(Entry(runId, Strings.HistorySysprep, Strings.HistoryRequested,
+            Strings.SysprepRequested)));
         WindowsProcessResult process;
         var logSaved = true;
         SysprepDiagnostics? lastSaved = null;
@@ -86,7 +88,8 @@ internal sealed class WindowsSysprepWorkflow(
         {
             logger.LogWarning("Sysprep process could not be started or observed (0x{ErrorCode:X8}).", error.HResult);
             var errorMessage = Strings.SysprepStartUnknown;
-            historySaved &= Save(() => artifacts.AppendHistory(Entry(runId, "Sysprep", "結果不明", errorMessage,
+            historySaved &= Save(() => artifacts.AppendHistory(Entry(runId, Strings.HistorySysprep, Strings.HistoryUnknown,
+                errorMessage,
                 $"0x{error.HResult:X8}")));
             return new(false, WithWarnings(errorMessage, logSaved && historySaved, false), "", $"0x{error.HResult:X8}", Started: false);
         }
@@ -101,8 +104,8 @@ internal sealed class WindowsSysprepWorkflow(
             : package is not null ? Strings.SysprepAppxFailure
             : diagnostics.HasFailure ? Strings.SysprepLogFailure
             : Strings.Format(Strings.SysprepExitFailure, processExitCode);
-        historySaved &= Save(() => artifacts.AppendHistory(Entry(runId, "Sysprep", succeeded ? "成功" : "失敗",
-            message, code, package, processExitCode: processExitCode)));
+        historySaved &= Save(() => artifacts.AppendHistory(Entry(runId, Strings.HistorySysprep,
+            succeeded ? Strings.HistorySucceeded : Strings.HistoryFailed, message, code, package, processExitCode: processExitCode)));
         if (package is not null)
         {
             _lastFailure = new(runId, package, code);
@@ -163,8 +166,8 @@ internal sealed class WindowsSysprepWorkflow(
             result = new(false, Strings.Format(Strings.PowerShellRemovalFailed, error.HResult));
         }
 
-        var status = result.RemovalVerified ? (result.TargetFound ? "成功" : "対象なし") : "失敗";
-        var saved = Save(() => artifacts.AppendHistory(Entry(run.Id, "Appx 修復", status,
+        var status = result.RemovalVerified ? (result.TargetFound ? Strings.HistorySucceeded : Strings.HistoryNotFound) : Strings.HistoryFailed;
+        var saved = Save(() => artifacts.AppendHistory(Entry(run.Id, Strings.HistoryAppxRepair, status,
             result.Message, run.ErrorCode, run.Package, result.RepairMethod)));
         if (result.RemovalVerified)
         {
@@ -197,7 +200,7 @@ internal sealed class WindowsSysprepWorkflow(
 
     private static SysprepHistoryEntry Entry(string id, string operation, string result, string message,
         string? code = null, AppxPackage? package = null, string? repair = null, string? processExitCode = null) =>
-        new(id, DateTimeOffset.Now, Environment.OSVersion.Version.Build.ToString(System.Globalization.CultureInfo.InvariantCulture),
+        new(id, DateTimeOffset.Now, Environment.OSVersion.Version.Build.ToString(CultureInfo.InvariantCulture),
             operation, result, message, code, package?.Name, package?.FullName, repair, processExitCode);
 
     private static string WithWarnings(string message, bool saved, bool logIncomplete)

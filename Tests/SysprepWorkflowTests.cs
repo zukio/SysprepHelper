@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Text;
 using System.Text.Json;
@@ -16,6 +17,8 @@ public sealed class SysprepWorkflowTests : IDisposable
     private const string OlderPhotos = "Microsoft.Windows.Photos_2024.11090.12001.0_x64__8wekyb3d8bbwe";
     private const string AppxRepairMethod =
         "Remove-AppxPackage -AllUsers / Remove-AppxProvisionedPackage -Online（完全名一致）";
+    private const string EnglishAppxRepairMethod =
+        "Remove-AppxPackage -AllUsers / Remove-AppxProvisionedPackage -Online (exact full-name match)";
     private readonly DirectoryInfo _temporary = Directory.CreateTempSubdirectory("SysprepHelper.Tests.");
     private readonly SysprepPaths _paths;
 
@@ -156,6 +159,10 @@ public sealed class SysprepWorkflowTests : IDisposable
         using var history = JsonDocument.Parse(File.ReadAllText(Path.Combine(_temporary.FullName, "history.json")));
         var entry = history.RootElement[1];
         Assert.Equal(succeeded ? "成功" : "失敗", entry.GetProperty("Result").GetString());
+        var expectedMessage = succeeded ? "Sysprep が完了しました。シャットダウン後は WinPE からバックアップしてください。"
+            : errorCode is not null ? "今回の Sysprep ログから実行失敗を検出しました。"
+            : $"Sysprep がエラーで終了しました（終了コード: 0x{exitCode:X8}）。";
+        Assert.Equal(expectedMessage, entry.GetProperty("Message").GetString());
         Assert.Equal(errorCode, entry.GetProperty("ErrorCode").GetString());
         Assert.Equal(result.ProcessExitCode, entry.GetProperty("ProcessExitCode").GetString());
     }
@@ -271,6 +278,10 @@ public sealed class SysprepWorkflowTests : IDisposable
 
         Assert.False(result.Succeeded);
         Assert.Empty(Directory.GetFiles(_paths.GeneratedAnswersDirectory, "*.xml"));
+        using var history = JsonDocument.Parse(File.ReadAllText(Path.Combine(_temporary.FullName, "history.json")));
+        Assert.Equal("開始要求", history.RootElement[0].GetProperty("Result").GetString());
+        Assert.Equal("結果不明", history.RootElement[1].GetProperty("Result").GetString());
+        Assert.Equal("Sysprep の起動または終了結果を確認できませんでした。", history.RootElement[1].GetProperty("Message").GetString());
     }
 
     [Fact]
@@ -340,6 +351,7 @@ public sealed class SysprepWorkflowTests : IDisposable
 
         using var history = JsonDocument.Parse(File.ReadAllText(Path.Combine(_temporary.FullName, "history.json")));
         Assert.Equal(repairMethod, history.RootElement.EnumerateArray().Last().GetProperty("RepairMethod").GetString());
+        Assert.Equal("削除を確認しました。", history.RootElement.EnumerateArray().Last().GetProperty("Message").GetString());
     }
 
     [Theory]
@@ -374,6 +386,77 @@ public sealed class SysprepWorkflowTests : IDisposable
 
         using var history = JsonDocument.Parse(File.ReadAllText(Path.Combine(_temporary.FullName, "history.json")));
         Assert.Equal(AppxRepairMethod, history.RootElement.EnumerateArray().Last().GetProperty("RepairMethod").GetString());
+        Assert.StartsWith("PowerShell の削除結果を確認できませんでした（0x",
+            history.RootElement.EnumerateArray().Last().GetProperty("Message").GetString());
+    }
+
+    [Theory]
+    [InlineData("ja-JP", 0, "REMOVED", "NOT_FOUND", "成功", "削除済み", "対象なし")]
+    [InlineData("en-US", 0, "REMOVED", "NOT_FOUND", "Succeeded", "Removed", "No matching target")]
+    [InlineData("ja-JP", 0, "NOT_FOUND", "NOT_FOUND", "対象なし", "対象なし", "対象なし")]
+    [InlineData("en-US", 0, "NOT_FOUND", "NOT_FOUND", "Not found", "No matching target", "No matching target")]
+    [InlineData("ja-JP", 1, "REMOVE_FAILED:80004005", "REMOVED", "失敗", "操作に失敗しました（0x80004005）", "解除済み")]
+    [InlineData("en-US", 1, "REMOVE_FAILED:80004005", "REMOVED", "Failed", "Operation failed (0x80004005)", "Deprovisioned")]
+    [InlineData("zh-CN", 0, "REMOVED", "NOT_FOUND", "Succeeded", "Removed", "No matching target")]
+    [InlineData("ko-KR", 0, "REMOVED", "NOT_FOUND", "Succeeded", "Removed", "No matching target")]
+    public async Task HistoryUsesDisplayLanguageAndPreservesExistingEntries(
+        string language, int exitCode, string registration, string provisioning, string status,
+        string registrationReport, string provisioningReport)
+    {
+        var previousCulture = CultureInfo.CurrentUICulture;
+        CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(language);
+        try
+        {
+            CopyTemplate();
+            using var credentials = TestCredentials.Create();
+            var historyPath = Path.Combine(_temporary.FullName, "history.json");
+            const string legacy = """[{"Operation":"Appx 修復","Result":"成功","Message":"以前の履歴"}]""";
+            File.WriteAllText(historyPath, legacy);
+            var runner = new StubRunner(start =>
+            {
+                if (start.FileName == _paths.PowerShell)
+                    return Task.FromResult(new WindowsProcessResult(exitCode, $"REGISTERED:{registration}\nPROVISIONED:{provisioning}"));
+
+                File.WriteAllText(Path.Combine(_paths.PantherDirectory, SysprepLogReader.ActivityFile),
+                    PackageLine(DateTime.Now.AddSeconds(1), Photos));
+                return Task.FromResult(new WindowsProcessResult(1, ""));
+            });
+
+            var workflow = CreateWorkflow(runner);
+            var failed = await workflow.RunSysprepAsync(credentials);
+            Assert.Equal(Photos, failed.Package?.FullName);
+            var repair = await workflow.RemovePackageAsync(failed.Package!);
+
+            using var history = JsonDocument.Parse(File.ReadAllText(historyPath));
+            using var oldHistory = JsonDocument.Parse(legacy);
+            Assert.Equal(4, history.RootElement.GetArrayLength());
+            Assert.True(JsonElement.DeepEquals(oldHistory.RootElement[0], history.RootElement[0]));
+            var japanese = language == "ja-JP";
+            var requested = history.RootElement[1];
+            Assert.Equal("Sysprep", requested.GetProperty("Operation").GetString());
+            Assert.Equal(japanese ? "開始要求" : "Requested", requested.GetProperty("Result").GetString());
+            Assert.Equal(japanese ? "Sysprep の起動を要求しました。" : "Sysprep start was requested.", requested.GetProperty("Message").GetString());
+            var failure = history.RootElement[2];
+            Assert.Equal("Sysprep", failure.GetProperty("Operation").GetString());
+            Assert.Equal(japanese ? "失敗" : "Failed", failure.GetProperty("Result").GetString());
+            Assert.Equal(japanese ? "今回の Sysprep ログから Appx パッケージの不整合を検出しました。"
+                : "An Appx package inconsistency was detected in this run's Sysprep logs.", failure.GetProperty("Message").GetString());
+            var removal = history.RootElement[3];
+            Assert.Equal(japanese ? "Appx 修復" : "Appx repair", removal.GetProperty("Operation").GetString());
+            Assert.Equal(status, removal.GetProperty("Result").GetString());
+            Assert.Equal(japanese ? AppxRepairMethod : EnglishAppxRepairMethod, removal.GetProperty("RepairMethod").GetString());
+            var expectedReport = japanese
+                ? $"全ユーザーの登録: {registrationReport}{Environment.NewLine}プロビジョニング: {provisioningReport}"
+                : $"All user registrations: {registrationReport}{Environment.NewLine}Provisioning: {provisioningReport}";
+            Assert.Equal(expectedReport, removal.GetProperty("Message").GetString());
+            Assert.Equal(failure.GetProperty("Message").GetString(), failed.Message);
+            Assert.Equal(expectedReport, repair.Message);
+            Assert.Equal(2, runner.Requests.Count);
+        }
+        finally
+        {
+            CultureInfo.CurrentUICulture = previousCulture;
+        }
     }
 
     [Theory]
