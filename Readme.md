@@ -3,6 +3,9 @@
 SysprepHelper は、Windows のマスターイメージ作成を支援する WPF アプリケーションです。
 事前チェック、Sysprep の実行、失敗の原因特定と修復を行います。
 
+| ![SysprepHelper](./assets/screenshots/ui.png) | ![SysprepHelper](./assets/screenshots/ui_en.png) |
+| :-------------------------------------------: | :----------------------------------------------: |
+
 Windows 11 Pro x64 で動作確認済
 
 > **警告**  
