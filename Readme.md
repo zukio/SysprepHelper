@@ -8,9 +8,13 @@ SysprepHelper は、Windows のマスターイメージ作成を支援する WPF
 
 Windows 11 Pro x64 で動作確認済
 
-> **警告**  
+> **警告**
 > Sysprep は Windows のシステム状態を変更し、実行後にシャットダウンします。
-> バックアップを取得していない環境では実行しないでください。
+> バックアップを取得していない環境では実行しないでください。本ソフトウェアはいかなる保証も伴いません。ご利用は自己責任でお願いいたします。
+
+> **Warning**
+> This software is provided "AS IS" without warranty of any kind, under the MIT License.
+> Use at your own risk. Always create a full system backup and test the tool in a virtual machine or on a non-production PC before use.
 
 ## Installation
 
